@@ -15,6 +15,7 @@ import shutil
 from .lab_segmentation import MAX_UPLOAD,HINTS,WORKSPACE_PHOTO_SUFFIXES,workspace_profile
 from .lab_batch_map import compose_workspace
 from .survey_api import MAX_SURVEY_BYTES
+from . import inventory
 
 LOG = logging.getLogger(__name__)
 ID = r"[a-f0-9]{32}"
@@ -108,12 +109,10 @@ class WorkspaceProjects:
             p=self._load(pid)
             return {"areas":p.get("areas",[]),"note":"Hasil tiap area tidak dijumlahkan sebagai sensus unik.","map_error":p["map_error"]}
 
-    def create(self, payload):
-        if not isinstance(payload,dict):raise ValueError("Data proyek tidak valid.")
-        descriptors=payload.get("files")
-        hint=payload.get('image_hint','auto')
-        if not isinstance(hint,str) or hint not in HINTS:raise ValueError('Jenis citra tidak dikenal.')
-        if not isinstance(descriptors,list) or not 1<=len(descriptors)<=300:raise ValueError("Pilih 1–300 berkas.")
+    @staticmethod
+    def file_slots(descriptors, capacity=300):
+        if not isinstance(descriptors,list) or not 1<=len(descriptors)<=capacity:
+            raise ValueError(f"Ruang kerja mendukung maksimal 300 berkas. Sisa slot: {capacity}.")
         slots=[]
         for item in descriptors:
             if not isinstance(item,dict):raise ValueError("Data berkas tidak valid.")
@@ -124,6 +123,13 @@ class WorkspaceProjects:
             if type(size) is not int or not 0<size<=(MAX_SURVEY_BYTES if kind=="geotiff" else MAX_UPLOAD):
                 raise ValueError(f"Ukuran {name} tidak valid. Batas foto 32 MiB dan GeoTIFF 12 GiB.")
             slots.append({"id":uuid4().hex,"name":name,"size":size,"kind":kind,"status":"waiting","error":None})
+        return slots
+
+    def create(self, payload):
+        if not isinstance(payload,dict):raise ValueError("Data proyek tidak valid.")
+        hint=payload.get('image_hint','auto')
+        if not isinstance(hint,str) or hint not in HINTS:raise ValueError('Jenis citra tidak dikenal.')
+        slots=self.file_slots(payload.get("files"))
         pid=uuid4().hex; label=payload.get("name") or "Pemetaan baru"
         if not isinstance(label,str):raise ValueError("Nama pekerjaan tidak valid.")
         p={"id":pid,"name":label.strip()[:80] or "Pemetaan baru","image_hint":hint,"status":"uploading","created_at":now(),"updated_at":now(),
@@ -131,6 +137,26 @@ class WorkspaceProjects:
         with self.lock:
             (self.root/pid/"inputs").mkdir(parents=True);self._save(p)
         return self._public(p)
+
+    def append(self, pid, payload):
+        with self.lock:
+            p = self._load(pid)
+            if p["status"] in ACTIVE or p["status"] == "uploading" or any(f["status"] == "waiting" for f in p["files"]):
+                raise ValueError("Selesaikan proses atau unggahan sebelumnya sebelum menambah foto.")
+            p["files"].extend(self.file_slots(payload.get("files"), 300 - len(p["files"])))
+            p.update(status="uploading", phase="Menunggu foto tambahan", current=None)
+            self._save(p)
+            return self._public(p)
+
+    def discard_pending(self, pid):
+        with self.lock:
+            p = self._load(pid)
+            if p["status"] in ACTIVE or any(key[0] == pid for key in self.uploading):
+                raise ValueError("Tunggu hingga pemrosesan atau unggahan selesai.")
+            p["files"] = [f for f in p["files"] if f["status"] != "waiting"]
+            p.update(status="ready" if p["files"] else "paused", phase="Pilihan yang belum diunggah dilepas")
+            self._save(p)
+            return self._public(p)
 
     def rerun(self,pid,payload):
         """Create a fresh analysis from saved inputs; leave every old result intact."""
@@ -301,7 +327,7 @@ class WorkspaceProjects:
                 LOG.exception("Gagal menyusun peta proyek %s",pid)
                 map_error="Peta gabungan belum selesai. Hasil foto individual tersedia; klik Coba ulang untuk menyusun ulang."
                 for r in photos:
-                    areas.append({"mode":"fallback","source_files":[r["source"]],"images":1,"width":r["width"],"height":r["height"],"displayed_candidates":r["trees"],"displayed_masks":r["crowns"],"visual_counts":r["counts"],"files":{"original.jpg":r["files"]["original.png"],"overlay.jpg":r["files"]["overlay.png"],"summary.json":r["files"]["summary.json"]},"note":"Hasil individu; belum diselaraskan dengan foto lain."})
+                    areas.append({"id":r["id"],"mode":"fallback","source_files":[r["source"]],"images":1,"width":r["width"],"height":r["height"],"displayed_candidates":r["trees"],"displayed_masks":r["crowns"],"visual_counts":r["counts"],"files":{"original.jpg":r["files"]["original.png"],"overlay.jpg":r["files"]["overlay.png"],"summary.json":r["files"]["summary.json"]},"note":"Hasil individu; belum diselaraskan dengan foto lain."})
         areas.extend(f["result"] for f in done if f["kind"]=="geotiff")
         for i,a in enumerate(areas,1):a["name"]=f"Area {i}"
         with self.lock:
@@ -323,11 +349,32 @@ class WorkspaceProjects:
                 if method=="GET":handler.send_json(200,{"projects":self.list()})
                 else:handler.send_json(201,self.create(self.body(handler)))
                 return
-            match=re.fullmatch(rf"/api/projects/({ID})(?:/(result|start|pause|retry|rerun|files/({ID})))?",path)
+            match=re.fullmatch(rf"/api/projects/({ID})(?:/(result|start|pause|retry|rerun|append|discard-pending|inventory|export/(?:xlsx|pdf|docx|layers)|files/({ID})))?",path)
             if not match:raise FileNotFoundError("Pekerjaan tidak ditemukan.")
             pid,action,fid=match.groups()
             if method=="GET" and action in {None,"result"}:
                 handler.send_json(200,self.result(pid) if action else self.get(pid));return
+            if method == "GET" and action and action.startswith("export/"):
+                with self.lock:
+                    p = self._load(pid)
+                data, mime, name = inventory.export(self, p, action.split("/")[1])
+                handler.send_bytes(200, data, mime, name);return
+            if action == "inventory":
+                from urllib.parse import parse_qs, urlsplit
+                if method == "GET":
+                    params = parse_qs(urlsplit(handler.path).query)
+                    with self.lock:
+                        p = self._load(pid)
+                    result = (inventory.project_counts(self, p) if params.get("summary") == ["1"]
+                              else inventory.area_view(self, p, params.get("area", [""])[0]))
+                    handler.send_json(200, result);return
+                if method == "POST":
+                    body = self.body(handler)
+                    with self.lock:
+                        p = self._load(pid)
+                        result = inventory.edit(self, p, body)
+                        self._save(p)
+                    handler.send_json(200, result);return
             if method=="POST":
                 if fid:
                     length=int(handler.headers.get("Content-Length","0"));handler.connection.settimeout(90)
@@ -335,6 +382,8 @@ class WorkspaceProjects:
                 if action in {"start","retry","pause"}:
                     handler.send_json(202,self.pause(pid) if action=="pause" else self.start(pid,retry=action=="retry"));return
                 if action=='rerun':handler.send_json(202,self.rerun(pid,self.body(handler)));return
+                if action=="append":handler.send_json(200,self.append(pid,self.body(handler)));return
+                if action=="discard-pending":handler.send_json(200,self.discard_pending(pid));return
             raise FileNotFoundError("Tindakan tidak ditemukan.")
         except FileNotFoundError:handler.send_json(404,{"detail":"Pekerjaan atau berkas tidak ditemukan."})
         except (ValueError,TypeError,TimeoutError,OSError) as e:handler.send_json(422,{"detail":str(e) if isinstance(e,ValueError) else "Operasi lokal belum berhasil. Coba lagi."})

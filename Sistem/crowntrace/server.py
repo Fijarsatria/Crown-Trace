@@ -28,7 +28,9 @@ from .field_work import FieldWork, StaleFieldwork
 
 MAX_BYTES = 45 * 1024 * 1024
 WEB = ROOT / "web"
-MEDIA = {"/": ("workspace.html", "text/html"), "/foto-lama": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
+MEDIA = {"/": ("inventory_home.html", "text/html"), "/analisis": ("inventory.html", "text/html"),
+         "/inventory.css": ("inventory.css", "text/css"), "/inventory.js": ("inventory.js", "text/javascript"),
+         "/foto-lama": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
          "/survei": ("survey.html", "text/html"), "/survey.js": ("survey.js", "text/javascript"),
          "/survey.css": ("survey.css", "text/css"), "/styles.css": ("styles.css", "text/css"),
          "/field-preview.webp": ("field-preview.webp", "image/webp"),
@@ -200,6 +202,14 @@ def make_handler(service):
         def do_GET(self):
             url = urlsplit(self.path)
             path = url.path
+            if path == "/" and url.query:
+                from urllib.parse import parse_qs
+                query = parse_qs(url.query)
+                if query.get("mode") == ["temporal"] or "project" in query:
+                    self.send_response(302)
+                    self.send_header("Location", ("/segmentasi" if query.get("mode") == ["temporal"] else "/analisis") + "?" + url.query)
+                    self.end_headers()
+                    return
             if path=="/api/projects" or path.startswith("/api/projects/"):
                 projects.http(self,path,"GET");return
             if path.startswith("/api/segmentation/"):
@@ -415,7 +425,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--open-browser", action="store_true", help="Buka WebGIS di browser default.")
-    parser.add_argument("--browser-page", choices=("/", "/rencana-inspeksi"), default="/")
+    parser.add_argument("--browser-page", choices=("/", "/analisis", "/rencana-inspeksi"), default="/")
     parser.add_argument("--store", type=Path, default=ROOT / "analyses")
     parser.add_argument("--weights", type=Path)
     parser.add_argument("--segment-weights", type=Path, default=SEGMENT_WEIGHTS, help="Bobot mask untuk peta kebun.")

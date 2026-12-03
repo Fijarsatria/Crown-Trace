@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#153d32">
+  <title>CrownTrace | Inventaris sawit</title>
+  <link rel="stylesheet" href="/inventory.css">
+</head>
+<body class="home">
+  <a class="skip" href="#main">Lewati ke konten</a>
+  <header class="home-nav glass">
+    <a class="brand" href="/" aria-label="CrownTrace, beranda"><span class="brand-mark">CT</span> CrownTrace</a>
+    <nav aria-label="Navigasi"><a href="#alur" class="nav-link">Cara kerja</a><a class="button primary" href="/analisis">Buka analisis <span aria-hidden="true">↗</span></a></nav>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="headline">
+      <img class="hero-photo" src="/workspace/atlas.webp" alt="" fetchpriority="high">
+      <div class="hero-content">
+        <p class="hero-label">Inventaris sawit dari citra drone</p>
+        <h1 id="headline">Hitung pohon.<br>Petakan kebun.</h1>
+        <p>Unggah satu atau beberapa citra, periksa letak tajuk di peta, lalu unduh rekap inventaris yang bisa kamu koreksi.</p>
+        <a class="button accent" href="/analisis">Mulai analisis <span aria-hidden="true">↗</span></a>
+      </div>
+      <figure class="hero-map glass">
+        <img src="/workspace/atlas.webp" alt="Contoh citra kebun sawit dari udara" width="940" height="760">
+        <img class="sample-mask" src="/workspace/atlas-crowns.png" alt="Layer contoh segmentasi tajuk" width="940" height="760">
+        <figcaption><span class="dot"></span> Contoh layer tajuk</figcaption>
+      </figure>
+    </section>
+    <section class="home-flow" id="alur" aria-labelledby="flow-title">
+      <h2 id="flow-title">Dari citra ke inventaris</h2>
+      <div class="flow-grid">
+        <article><h3>Unggah foto</h3><p>Mulai dari satu citra. Tambah foto lain kapan saja di proyek yang sama.</p></article>
+        <article><h3>Periksa hasil peta</h3><p>Lihat titik dan batas tajuk, koreksi hitungan, serta gambar jalur kebun yang terlihat.</p></article>
+        <article><h3>Unduh laporan</h3><p>Simpan layer peta, rekap Excel, atau laporan siap dibagikan dalam PDF dan Word.</p></article>
+      </div>
+    </section>
+  </main>
+  <footer class="home-footer"><a class="brand" href="/">CrownTrace</a><span>Riset inventaris perkebunan sawit</span></footer>
+</body>
+</html>

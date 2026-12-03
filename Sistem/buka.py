@@ -37,12 +37,12 @@ def main():
     with LOG.open("a", encoding="utf-8") as log:
         lock = Lock()
         with redirect_stdout(ConsoleLog(sys.stdout, log, lock)), redirect_stderr(ConsoleLog(sys.stderr, log, lock)):
-            print("CrownTrace | Inspeksi tajuk", flush=True)
+            print("CrownTrace | Inventaris sawit", flush=True)
             print("Tekan Ctrl+C atau tutup jendela ini untuk menghentikan WebGIS.\n", flush=True)
             try:
                 from crowntrace import server
 
-                server.main(["--port", str(PORT), "--open-browser", "--browser-page", "/rencana-inspeksi"])
+                server.main(["--port", str(PORT), "--open-browser"])
             except KeyboardInterrupt:
                 pass
             except OSError as error:

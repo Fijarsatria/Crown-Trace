@@ -20,6 +20,10 @@ def main():
         PROJECT / "Buka.cmd",
         SYSTEM / "buka.py",
         SYSTEM / "crowntrace/server.py",
+        SYSTEM / "web/inventory_home.html",
+        SYSTEM / "web/inventory.html",
+        SYSTEM / "web/inventory.js",
+        SYSTEM / "web/inventory.css",
         SYSTEM / "web/workspace.html",
         SYSTEM / "web/workspace.js",
         SYSTEM / "web/field_plan.html",
@@ -124,7 +128,7 @@ def main():
             print(" -", err)
         return 1
     print("\nPASS: tata letak, dataset, bobot, 28 contoh uji, dan sintaks notebook ditemukan.")
-    print("Klik dua kali Buka.cmd untuk membuka Inspeksi tajuk.")
+    print("Klik dua kali Buka.cmd untuk membuka beranda CrownTrace.")
     return 0
 
 

@@ -248,7 +248,8 @@ class Raster:
         records = [item["properties"] for item in blocks]
         outlines = [mapping(transform(lambda x, y: gdal.ApplyGeoTransform(self.inverse, x, y), geom))
                     for _, geom in self.blocks]
-        (outf / "map.json").write_text(json.dumps({"trees": overlay, "blocks": outlines}, ensure_ascii=False,
+        (outf / "map.json").write_text(json.dumps({"trees": overlay, "blocks": outlines,
+                                                 "georeference": {"affine": self.affine, "crs": self.crs.ExportToWkt()}}, ensure_ascii=False,
                                                  separators=(",", ":")), encoding="utf-8")
         return {"points": len(points), "crowns": len(crowns), "blocks": records,
                 "coverage_cells": len(gaps), "review_points": len(review),
