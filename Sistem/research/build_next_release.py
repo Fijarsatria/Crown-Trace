@@ -12,9 +12,7 @@ def build(output):
         name=p.relative_to(ROOT).as_posix()
         if "portal_workspace" in p.relative_to(ROOT).parts or p.suffix==".sqlite3":raise ValueError("Private data not allowed")
         items[name]=p
-    for f in ("README.md","README_PAKET_LANJUTAN.md","MULAI_DI_SINI.md","DOKUMENTASI_PROYEK.md",
-              "data/README_DATASET.md","results/INDEX_HASIL.md","research/INDEX_RISET.md",
-              "research/PANDUAN_PORTAL_LAYANAN.md","research/STATUS_RISET.md","research/ACQUISITION_NEXT.md"):
+    for f in ("docs/DATA_AND_MODELS.md", "research/PROTOKOL_MULTITEMPORAL.md"):
         add(f)
     for name in ("portal_quality.py","portal_operations.py","portal_server.py","portal_store.py","portal_engine.py","inspection.py","raster_worker.py"):
         add("crowntrace/"+name)
@@ -34,7 +32,7 @@ def build(output):
         for p in (cohort/sub).glob("*"):
             if p.is_file():add(p)
     out=ROOT/"results/next_20261126"
-    for name in ("EVALUASI_PENGEMBANGAN.md","CLEANUP_LOG.md","affine_qa.json","blind_cohort_status.json","field_observation_template.csv"):add(out/name)
+    for name in ("affine_qa.json","blind_cohort_status.json","field_observation_template.csv"):add(out/name)
     for sub in ("offline_diagnostics","intake_existing_audits","geo_crowns_actual","inspection_tiers_actual","qa"):
         for p in (out/sub).glob("*"):
             if p.is_file():add(p)

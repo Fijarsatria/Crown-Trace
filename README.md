@@ -51,8 +51,9 @@ Setelah pemasangan, klik dua kali **Buka.cmd**.
 
 </details>
 
-> [!NOTE]
-> GitHub memuat kode dan simulasi sintetis. Analisis GeoTIFF nyata memerlukan QGIS/GDAL dan checkpoint yang kompatibel. Lihat [panduan penggunaan](Sistem/docs/QUICKSTART.md) dan [data serta model](Sistem/docs/DATA_AND_MODELS.md).
+Jika browser belum terbuka, buka [halaman Inspeksi Tajuk](http://127.0.0.1:8767/rencana-inspeksi). Log ada di `Sistem/analyses/crowntrace.log`.
+
+Untuk data kebun, siapkan dua GeoTIFF dengan georeferensi yang sudah diperiksa. Pasang QGIS/GDAL dan checkpoint yang sesuai, lalu pilih **Siapkan GeoTIFF** di halaman inspeksi. Gunakan CrownPrompt Fast pada kedua tanggal. Setelah hasil analisis tersimpan, pilih kedua survei, atur waktu giliran, dan tambahkan peta jalur bila tersedia. [Sumber data dan checkpoint](Sistem/docs/DATA_AND_MODELS.md) · [Protokol inspeksi](Sistem/research/PROTOKOL_MULTITEMPORAL.md)
 
 ## Benchmark
 
@@ -63,7 +64,7 @@ Setelah pemasangan, klik dua kali **Buka.cmd**.
 | **CrownPrompt Fast** | **13,02%** | **34,11%** |
 | CrownTrace General Recall | 12,88% | 29,85% |
 
-AP75 menguji kecocokan bentuk segmen dengan batas yang lebih ketat. Hasil ini berasal dari benchmark eksploratif. Validasi perubahan antar-penerbangan dan manfaat rute bagi petugas memerlukan survei independen. [Hasil multitemporal](Hasil/Multitemporal/README.md)
+AP75 menguji kecocokan bentuk segmen dengan batas yang lebih ketat. Uji pencahayaan memakai salinan citra yang dicerahkan 12%. Validasi perubahan antar-penerbangan dan manfaat rute bagi petugas memerlukan survei independen. [Hasil lengkap dalam JSON](Hasil/Multitemporal/contour160_comparison.json)
 
 ## Struktur proyek
 
@@ -72,3 +73,5 @@ AP75 menguji kecocokan bentuk segmen dengan batas yang lebih ketat. Hasil ini be
 | [Riset.ipynb](Riset.ipynb) | Notebook persiapan data, eksperimen, dan evaluasi |
 | [Hasil](Hasil/) | Ringkasan penelitian dan hasil uji multitemporal |
 | [Sistem](Sistem/) | Kode WebGIS, inferensi, dokumentasi, dan pengujian |
+
+Riset oleh **Fijar Satria Pinandita Mangkauna**, Teknologi Informasi, Telkom University. GitHub memuat kode dan simulasi. Rujuk ketentuan masing-masing dataset untuk penggunaan data. Lisensi font tersedia bersama asetnya.

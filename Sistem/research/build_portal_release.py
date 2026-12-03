@@ -26,20 +26,16 @@ def directory(path,pattern="*",required=True):
     for f in folder.rglob(pattern):
         if f.is_file() and "__pycache__" not in f.parts and not any(x.startswith(".") for x in f.relative_to(ROOT).parts):
             add(f)
-for name in ("README.md","README_PAKET_PORTAL.md","MULAI_DI_SINI.md","requirements.txt","requirements-optional.txt",
-    "requirements-baselines.txt"):
+for name in ("docs/DATA_AND_MODELS.md", "research/PROTOKOL_MULTITEMPORAL.md",
+    "requirements.txt", "requirements-optional.txt", "requirements-baselines.txt"):
     add(name)
 directory("crowntrace","*.py");directory("research","*.py");directory("web");directory("design-system/crowntrace-services")
 for f in (ROOT/"tests").glob("*.py"):add(f)
 for f in (ROOT/"tests").glob("*.cjs"):add(f)
-for fn in ("STATUS_RISET.md","PANDUAN_PORTAL_LAYANAN.md","FINALISASI_LAYANAN_WEBGIS.md",
-           "PROTOKOL_VALIDASI_INVENTARIS.md","DATASET_CANDIDATES_20261126.md","RENCANA_EKSPERIMEN.md",
-           "PROTOKOL_SEGMENTASI.md","ROADMAP_TIM.md","DATASET_SEGMENTASI.md","RENCANA_ITERASI_20261126.md"):
-    add("research/"+fn,required=False)
 for fn in ("main.tex","results.tex","references.tex","tile_review.png","README.md","CrownTrace_IEEE_Portal_20261126.pdf"):
     add("research/IEEE_CrownTrace_2026/"+fn)
 add("research/CrownTrace_IEEE_Overleaf_Portal_20261126.zip")
-for fn in ("data/README_DATASET.md","data/demo_geo.tif","data/pilot_manifest.json","data/portal_samples/inventory_provenance.json",
+for fn in ("data/demo_geo.tif","data/pilot_manifest.json","data/portal_samples/inventory_provenance.json",
            "data/siit_detection_v1/images/test/52000_20000_1020_3919.jpg"):
     add(fn)
 sample=next(r for r in manifest()["samples"] if r["split"]=="test")
@@ -55,13 +51,10 @@ for name in ("ganoderma_pipeline/summary.json","ganoderma_detector/detector.pth"
     add("results/deep_20261126/"+name)
 for name in ("results/expanded_benchmark/summary.json","results/v2_benchmark/summary.json",
              "results/multiscale_train/best.pth","results/contour_20261125/selected/training.json",
-             "results/contour_20261125/selected/detector.pth","results/contour_20261125/selected/mask.pth",
-             "results/iteration_20261126/Evaluasi_Iterasi_CrownTrace.md",
-             "results/deep_20261126/Evaluasi_Penguatan_CrownTrace.md",
-             "results/layers_20261126/Evaluasi_Layer_dan_Transfer_CrownTrace.md"):
+             "results/contour_20261125/selected/detector.pth","results/contour_20261125/selected/mask.pth"):
     add(name,required=False)
 qa="results/portal_final_20261126/"
-for name in ("integration.json","store_unit.log","additional_model_checks.json","startup.json","EVALUASI_FINALISASI.md"):
+for name in ("integration.json","store_unit.log","additional_model_checks.json","startup.json"):
     add(qa+name)
 directory(qa+"run_evidence")
 # Full integration artifacts are included. Adapter-only checks retain exact
