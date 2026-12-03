@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#122d23">
+  <title>Peta perubahan dan rute inspeksi | CrownTrace</title>
+  <link rel="stylesheet" href="/workspace.css">
+  <link rel="stylesheet" href="/field-plan.css">
+  <script src="/field-work.js" defer></script>
+  <script src="/field-plan.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#inspection-main">Lewati ke konten</a>
+  <header class="plan-header"><div class="plan-shell">
+    <a href="/" class="brand" aria-label="CrownTrace, ruang analisis"><span class="logo plan-mark" aria-hidden="true">CT</span><span>Crown<span class="brand-trace">Trace</span><span class="brand-dot">.</span></span></a>
+    <nav class="plan-navigation" aria-label="Ruang kerja"><a href="/" id="prepare-surveys">Analisis citra</a><a href="/rencana-inspeksi" aria-current="page">Inspeksi tajuk</a></nav>
+  </div></header>
+  <main class="plan-shell" id="inspection-main">
+    <div id="plan-setup">
+    <section class="plan-intro" aria-labelledby="plan-title">
+      <div class="plan-intro-copy">
+        <h1 id="plan-title">Peta perubahan tajuk</h1>
+        <p>Bandingkan dua survei, pilih tajuk yang perlu diperiksa, dan susun kunjungan sesuai waktu petugas.</p>
+        <div class="plan-actions">
+          <a class="button primary" href="#surveys-title">Buat rencana</a>
+          <button class="button outline" id="demo" type="button">Lihat simulasi</button>
+        </div>
+      </div>
+      <figure class="plan-intro-photo">
+        <img src="/workspace/atlas.webp" width="940" height="760" alt="Ortofoto kebun sawit dengan tajuk dan jalur antarblok">
+        <figcaption>Contoh ortofoto kebun</figcaption>
+      </figure>
+    </section>
+    <form id="open-plan-form" class="plan-card plan-inline">
+      <label>Rencana tersimpan <select id="saved-plan"><option value="">Pilih rencana</option></select></label>
+      <button type="submit" class="button outline" id="open-plan">Buka rencana</button>
+    </form>
+    <form id="plan-form" class="plan-config">
+      <section class="plan-card plan-source" aria-labelledby="surveys-title">
+      <div class="plan-section-heading"><h2 id="surveys-title" tabindex="-1">Pasangan survei</h2><a class="plan-text-link" href="/?mode=temporal">Siapkan GeoTIFF</a></div>
+      <label>Nama rencana <input name="name" type="text" maxlength="120" placeholder="Contoh: Blok A · Survei Desember"></label>
+      <div class="plan-grid plan-surveys">
+        <fieldset class="plan-epoch">
+          <legend><span class="epoch-dot epoch-before" aria-hidden="true"></span>Survei awal</legend>
+          <label>Tanggal <input name="date_before" type="date" required></label>
+          <label>Sumber survei <select id="project-before"><option value="">Unggah layer sendiri</option></select></label>
+          <label id="label-area-before" hidden>Area <select id="area-before"></select></label>
+          <p class="plan-model-info" id="model-before" hidden></p>
+          <div id="files-before">
+            <label>Poligon tajuk <input name="before" type="file" accept=".geojson,.json"></label>
+            <label>Poligon cakupan valid atau grid <input name="coverage_before" type="file" accept=".geojson,.json"></label>
+          </div>
+        </fieldset>
+        <fieldset class="plan-epoch">
+          <legend><span class="epoch-dot epoch-after" aria-hidden="true"></span>Survei terbaru</legend>
+          <label>Tanggal <input name="date_after" type="date" required></label>
+          <label>Sumber survei <select id="project-after"><option value="">Unggah layer sendiri</option></select></label>
+          <label id="label-area-after" hidden>Area <select id="area-after"></select></label>
+          <p class="plan-model-info" id="model-after" hidden></p>
+          <div id="files-after">
+            <label>Poligon tajuk <input name="after" type="file" accept=".geojson,.json"></label>
+            <label>Poligon cakupan valid atau grid <input name="coverage_after" type="file" accept=".geojson,.json"></label>
+          </div>
+        </fieldset>
+      </div>
+      <p class="plan-model-note" id="comparison-profile" aria-live="polite"></p>
+      <details><summary>Format data</summary>
+        <p>Gunakan GeoJSON WGS84. Untuk tiap tanggal, masukkan tajuk Polygon atau MultiPolygon dan area yang betul-betul terlihat. Jika memakai <code>grid.geojson</code> CrownTrace, sistem mengambil sel utuh tanpa piksel kosong. Sejajarkan kedua ortomosaik sebelum analisis dan gunakan profil segmentasi yang sama.</p>
+        <p>Simpan jalur sebagai LineString atau MultiLineString yang berbagi titik simpul di persimpangan. Tambahkan satu Point pada simpul jalur sebagai pos. Jika jalur belum tersedia, WebGIS membuat daftar prioritas per blok.</p>
+      </details>
+      </section>
+      <section class="plan-card plan-route-form" aria-labelledby="shift-title">
+      <h2 id="shift-title">Giliran inspeksi</h2>
+      <label>Jalur kebun dan pos <input name="network" type="file" accept=".geojson,.json"></label>
+      <p class="plan-model-info">Opsional. WebGIS menyusun daftar per blok jika jalur belum tersedia.</p>
+      <div class="plan-settings">
+        <label>Waktu giliran (menit)<input name="budget_min" type="number" min="1" max="480" value="120" required></label>
+        <label>Waktu per pohon (menit)<input name="visit_min" type="number" min="0.5" max="60" step="0.5" value="4" required></label>
+        <label>Laju berjalan (km/jam)<input name="walk_kmh" type="number" min="0.5" max="8" step="0.1" value="3" required></label>
+      </div>
+      <details><summary>Ambang perubahan dan kunjungan wajib</summary>
+        <div class="plan-settings">
+          <label>Radius cocok (m)<input name="match_m" type="number" min="0.2" max="15" step="0.1" value="2.5" required></label>
+          <label>Perubahan luas (%)<input name="change_pct" type="number" min="5" max="95" value="25" required></label>
+          <label>Akses ke tajuk (m)<input name="access_m" type="number" min="1" max="35" value="12" required></label>
+        </div>
+        <label>ID survei awal yang wajib dikunjungi <input name="required_ids" type="text" placeholder="Opsional, pisahkan dengan koma"></label>
+      </details>
+      <button class="button primary" id="run-plan" type="submit">Susun rute</button>
+      </section>
+    </form>
+    </div>
+    <p id="plan-status" role="status" aria-live="polite"></p>
+    <section id="plan-results" hidden aria-labelledby="result-title">
+      <div class="result-heading plan-result-heading"><div><button type="button" class="plan-action" id="back-to-setup">Kembali ke rencana</button><h2 id="result-title" tabindex="-1"></h2><p id="result-context"></p><p id="result-model" class="plan-model-note"></p></div>
+        <button type="button" class="button outline" id="export-plan">Unduh GeoJSON</button></div>
+      <div class="plan-tabs" role="tablist" aria-label="Hasil inspeksi">
+        <button type="button" role="tab" id="tab-map" aria-controls="panel-map" aria-selected="true">Peta &amp; rute</button>
+        <button type="button" role="tab" id="tab-inventory" aria-controls="panel-inventory" aria-selected="false" tabindex="-1">Inventaris tajuk</button>
+        <button type="button" role="tab" id="tab-fieldwork" aria-controls="panel-fieldwork" aria-selected="false" tabindex="-1">Verifikasi lapangan</button>
+      </div>
+      <div id="panel-map" role="tabpanel" aria-labelledby="tab-map">
+      <div id="stats" class="plan-stats"></div>
+      <div class="plan-grid plan-result-grid">
+        <section class="plan-card plan-map-card">
+          <div class="plan-map-head"><h3>Peta perubahan</h3>
+          <div class="plan-map-selectors"><label>Rute pada peta <select id="strategy">
+            <option value="time_aware">Prioritas per menit</option>
+            <option value="priority_only">Skor prioritas</option>
+            <option value="without_coverage">Kontrol tanpa filter cakupan</option>
+          </select></label>
+          <label>Peta dasar <select id="map-layer">
+            <option value="">Peta vektor</option>
+            <option value="before">Citra survei awal</option>
+            <option value="after">Citra survei terbaru</option>
+          </select></label></div></div>
+          <div class="plan-map-frame">
+            <canvas id="plan-map" tabindex="0" aria-label="Peta perubahan dan rute inspeksi. Gunakan tombol panah untuk menggeser peta. Daftar tajuk tersedia di tab inventaris."></canvas>
+            <div class="plan-map-controls" aria-label="Skala peta">
+              <button type="button" class="button outline" id="map-in" aria-label="Perbesar peta">+</button>
+              <button type="button" class="button outline" id="map-out" aria-label="Perkecil peta">−</button>
+              <button type="button" class="button outline" id="map-fit">Paskan</button>
+            </div>
+          </div>
+          <div id="plan-legend" class="plan-legend"><span id="map-road-key"><i class="legend-road"></i>Jalur kebun</span><span id="map-route-key"><i class="legend-route"></i>Rute terpilih</span></div>
+          <p id="map-layer-status" class="plan-model-info" role="status"></p>
+          <div class="plan-map-selection"><p id="map-detail" aria-live="polite">Pilih titik untuk melihat rincian tajuk.</p>
+            <button id="map-record" class="plan-action" type="button" hidden>Catat hasil</button></div>
+        </section>
+        <section class="plan-card"><h3 id="visit-list-title">Urutan kunjungan</h3><p id="route-state"></p>
+          <div class="table-wrap"><table><thead><tr><th scope="col">Urutan</th><th scope="col">Tajuk</th><th scope="col">Blok</th><th scope="col">Tiba (menit)</th><th scope="col">Pemeriksaan</th></tr></thead><tbody id="visits"></tbody></table></div>
+        </section>
+      </div>
+      <section class="plan-card"><h3>Perbandingan strategi</h3>
+        <div class="table-wrap"><table><thead><tr><th scope="col">Strategi</th><th scope="col">Kunjungan</th><th scope="col">Skor tercakup</th><th scope="col">Jarak (m)</th><th scope="col">Durasi (menit)</th></tr></thead>
+          <tbody id="strategy-rows"></tbody></table></div>
+        <p id="coverage-ablation" class="table-note">Kontrol cakupan menunjukkan dampak jika lokasi yang belum teramati ikut dipertimbangkan.</p>
+      </section>
+      </div>
+      <div id="panel-inventory" role="tabpanel" aria-labelledby="tab-inventory" hidden>
+      <section class="plan-card"><h3>Perubahan per tajuk</h3>
+        <div class="plan-settings">
+          <label>Prediksi citra <select id="status-filter"><option value="">Semua prediksi</option></select></label>
+          <label>Verifikasi lapangan <select id="verification-filter"><option value="">Semua status</option></select></label>
+          <label>Cari ID atau blok <input id="case-search" type="search"></label>
+        </div>
+        <p id="cases-note"></p>
+        <div class="table-wrap"><table><thead><tr><th scope="col">Tajuk</th><th scope="col">Blok</th><th scope="col">Prediksi citra</th><th scope="col">Luas awal (m²)</th><th scope="col">Luas terbaru (m²)</th><th scope="col">Perubahan (%)</th><th scope="col">Pemeriksaan</th></tr></thead><tbody id="cases"></tbody></table></div>
+        <div class="page-controls"><button class="button outline" type="button" id="cases-prev">Sebelumnya</button><button class="button outline" type="button" id="cases-next">Berikutnya</button></div>
+      </section>
+      </div>
+      <div id="panel-fieldwork" role="tabpanel" aria-labelledby="tab-fieldwork" hidden>
+      <section class="plan-card" id="fieldwork">
+        <div class="result-heading"><h3>Verifikasi lapangan</h3><a class="button outline" id="fieldwork-export">Unduh log inspeksi</a></div>
+        <p id="inventory-counts"></p>
+        <label>Strategi yang dijalankan petugas <select id="fieldwork-arm">
+          <option value="time_aware">Prioritas per menit</option>
+          <option value="priority_only">Skor prioritas</option>
+          <option value="practice">Praktik kebun saat ini</option>
+          <option value="without_coverage">Kontrol tanpa filter cakupan</option>
+        </select></label>
+        <p id="fieldwork-message" role="status" aria-live="polite"></p>
+        <form id="fieldwork-visit">
+          <h4 id="visit-title" tabindex="-1">Pilih tajuk dari tabel</h4>
+          <fieldset id="visit-fields" disabled>
+            <legend>Hasil pemeriksaan</legend>
+            <label>Temuan lapangan <select name="verdict" required>
+              <option value="">Pilih hasil</option>
+              <option value="confirmed">Perubahan terkonfirmasi</option>
+              <option value="unchanged">Tidak ditemukan perubahan</option>
+              <option value="inconclusive">Belum dapat dipastikan</option>
+              <option value="inaccessible">Tidak dapat dijangkau</option>
+            </select></label>
+            <label>Catatan bukti atau kondisi <textarea name="note" rows="3" maxlength="1200"></textarea></label>
+            <button class="button primary" type="submit">Simpan hasil pemeriksaan</button>
+          </fieldset>
+        </form>
+        <div class="plan-grid fieldwork-grid">
+          <form id="fieldwork-shift">
+            <h4>Durasi giliran aktual</h4>
+            <label>Kode petugas <input name="operator" type="text" maxlength="80" placeholder="Opsional"></label>
+            <label>Tanggal giliran <input name="date" type="date" required></label>
+            <label>Total waktu kerja (menit)<input name="work_minutes" type="number" min="0.1" max="1440" step="0.1" required></label>
+            <label>Waktu berjalan (menit)<input name="walking_minutes" type="number" min="0" max="1440" step="0.1" required></label>
+            <button type="submit" class="button outline">Simpan durasi giliran</button>
+          </form>
+          <div id="fieldwork-audit">
+            <form id="fieldwork-sample">
+              <h4>Sampel di luar rute</h4>
+              <p>Pilih sampel sebelum audit. Catat audit di luar waktu giliran.</p>
+              <label>Seed pengambilan sampel <input name="seed" required maxlength="64" placeholder="Contoh: blok-a-01"></label>
+              <label>Jumlah pohon <input name="size" type="number" min="1" max="200" step="1" value="3" required></label>
+              <button type="submit" class="button outline">Tetapkan sampel</button>
+            </form>
+            <p id="sample-context"></p>
+            <ul id="sample-cases"></ul>
+          </div>
+        </div>
+        <h4>Hasil lapangan per strategi</h4>
+        <div class="table-wrap"><table><thead><tr><th scope="col">Strategi</th><th scope="col">Perubahan terverifikasi</th><th scope="col">Temuan per jam</th><th scope="col">Waktu berjalan (menit)</th><th scope="col">Kasus penting terlewat</th><th scope="col">Kasus penting belum pasti</th><th scope="col">Temuan audit</th></tr></thead><tbody id="fieldwork-metrics"></tbody></table></div>
+      </section>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
