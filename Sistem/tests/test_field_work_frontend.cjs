@@ -28,11 +28,13 @@ const byId = id => {
   return nodes.get(id);
 };
 for (const [id, keys] of Object.entries({
+  "plan-form": ["before", "after", "date_before", "date_after", "budget_min"],
   "fieldwork-visit": ["verdict", "note"],
   "fieldwork-shift": ["operator", "date", "work_minutes", "walking_minutes"],
   "fieldwork-sample": ["seed", "size"],
 })) {
   const fields = new Map(keys.map(key => [key, new Element()]));
+  if (id === "plan-form") for (const key of ["before", "after"]) fields.get(key).files = [];
   byId(id).elements = {namedItem: key => fields.get(key)};
 }
 for (const [id, values] of Object.entries({

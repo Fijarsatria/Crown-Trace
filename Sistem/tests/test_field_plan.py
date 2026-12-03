@@ -72,7 +72,7 @@ def api(base, path="", payload=None):
 
 def test_field_plan_http_page_and_inputs(tmp_path):
     with serve(tmp_path) as base:
-        for path, expected in [("/rencana-inspeksi", b"Susun rute"),
+        for path, expected in [("/rencana-inspeksi", b"Bandingkan survei"),
                                ("/field-plan.js", b"/api/field-plan"), ("/field-plan.css", b".plan-card"),
                                ("/field-work.js", b"Temuan berbeda")]:
             with urlopen(base + path, timeout=10) as response:

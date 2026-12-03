@@ -28,6 +28,9 @@ let drag = null;
 let mapView = {zoom: 1, x: 0, y: 0};
 let basemap = null;
 let layerRequest = 0;
+let uploadMode = false;
+let projectCount = 0;
+let pending = false;
 const resultPanels = ["map", "inventory", "fieldwork"];
 const profileLabels = {
   roboflow_fast: "CrownPrompt Fast",
@@ -37,7 +40,9 @@ const profileLabels = {
 };
 
 async function json(url, options) {
-  const response = await fetch(url, options);
+  const response = await fetch(url, options).catch(() => {
+    throw new Error("Koneksi terputus. Periksa apakah jendela CrownTrace masih terbuka.");
+  });
   const data = await response.json();
   if (!response.ok) throw new Error(data.detail || `Gagal (${response.status})`);
   return data;
@@ -47,6 +52,8 @@ function status(message, error = false) {
   const el = byId("plan-status");
   el.textContent = message;
   el.dataset.error = error;
+  byId("plan-live").textContent = byId("plan-setup").hidden ? message : "";
+  if (error && !byId("plan-setup").hidden) el.focus();
 }
 
 function option(value, label) {
@@ -60,38 +67,53 @@ async function loadAreas(epoch, preferredArea) {
   const project = byId("project-" + epoch).value;
   const area = byId("area-" + epoch);
   surveys[epoch] = [];
-  area.replaceChildren(option("", project ? "Memuat area…" : "Pilih area"));
-  byId("label-area-" + epoch).hidden = !project;
-  byId("files-" + epoch).hidden = Boolean(project);
+  area.replaceChildren();
   showSourceProfile(epoch);
   if (!project) return;
   try {
-    const data = await json(`/api/projects/${project}/result`);
+    const data = await json("/api/projects/" + project + "/result");
     if (project !== byId("project-" + epoch).value) return;
     surveys[epoch] = data.areas.filter(item => item.mode === "geotiff" && item.files["crowns.geojson"]);
     if (!surveys[epoch].length) {
-      area.replaceChildren(option("", "Proyek ini tidak memiliki hasil GeoTIFF"));
+      if (!uploadMode) status("Proyek ini belum memiliki area GeoTIFF. Pilih hasil analisis lain.", true);
       return;
     }
     area.replaceChildren(...surveys[epoch].map((item, index) =>
-      option(String(index), `${item.name} · ${item.source_files.join(", ")}`)));
+      option(String(index), item.name + " · " + item.source_files.join(", "))));
     const index = surveys[epoch].findIndex(item => item.id === preferredArea);
     area.value = String(Math.max(0, index));
-    showSourceProfile(epoch);
+    if (!uploadMode) updateSourceDate(epoch);
   } catch (error) {
-    if (project === byId("project-" + epoch).value) area.replaceChildren(option("", "Area gagal dimuat"));
+    if (!uploadMode && project === byId("project-" + epoch).value) {
+      status("Area gagal dimuat. Coba pilih ulang survei.", true);
+    }
   }
+}
+
+function sourceDate(names) {
+  if (!names.length) return "";
+  const dates = new Set(names.map(name => name.match(/(?:^|\D)(\d{4}-\d{2}-\d{2})(?!\d)/)?.[1] || ""));
+  return dates.size === 1 ? dates.values().next().value : "";
+}
+
+function updateSourceDate(epoch) {
+  const area = surveys[epoch][byId("area-" + epoch).value];
+  const file = field(epoch).files[0];
+  field("date_" + epoch).value = sourceDate(uploadMode ? (file ? [file.name] : []) : (area?.source_files || []));
+  showSourceProfile(epoch);
 }
 
 function showSourceProfile(epoch) {
   const entry = surveys[epoch][byId("area-" + epoch).value];
   const text = byId("model-" + epoch);
-  text.hidden = !entry;
-  text.textContent = entry ? modelLabel(entry.profile) : "";
+  byId("label-area-" + epoch).hidden = uploadMode || surveys[epoch].length < 2;
+  byId("date-label-" + epoch).hidden = !uploadMode && !entry;
+  text.hidden = uploadMode || !entry?.profile;
+  text.textContent = entry?.profile ? modelLabel(entry.profile) : "";
   const before = surveys.before[byId("area-before").value]?.profile;
   const after = surveys.after[byId("area-after").value]?.profile;
   const comparison = byId("comparison-profile");
-  const different = Boolean(before && after && before !== after);
+  const different = !uploadMode && Boolean(before && after && before !== after);
   comparison.dataset.error = different;
   comparison.textContent = different ? "Profil kedua survei berbeda. Perbedaan model dapat memengaruhi luas tajuk." : "";
 }
@@ -112,12 +134,12 @@ async function readFile(input) {
 }
 
 async function layers(epoch) {
-  if (!byId("project-" + epoch).value) {
+  if (uploadMode) {
     const [crowns, coverage] = await Promise.all([readFile(field(epoch)), readFile(field("coverage_" + epoch))]);
     return {crowns, coverage, source: {name: field(epoch).files[0].name}};
   }
   const area = surveys[epoch][byId("area-" + epoch).value];
-  if (!area) throw new Error("Pilih area GeoTIFF atau unggah layer sendiri.");
+  if (!area) throw new Error(epoch === "before" ? "Pilih hasil survei awal yang sudah diproses." : "Pilih hasil survei terbaru yang sudah diproses.");
   const crownsUrl = area.files["crowns.geojson"];
   const gridUrl = area.files["grid.geojson"] || crownsUrl.replace(/crowns\.geojson$/, "grid.geojson");
   const [crowns, coverage, summary] = await Promise.all([
@@ -286,7 +308,10 @@ function renderRoute() {
   byId("map-road-key").hidden = !result.paths.length;
   byId("map-route-key").hidden = !plan.geometry;
   byId("visits").replaceChildren(...plan.visits.map((visit, i) =>
-    FieldWork.cell(makeRow([i + 1, visit.id, visit.block || "—", num(visit.arrival_minutes)]), `before:${visit.id}`, strategy)));
+    FieldWork.cell(makeRow([i + 1, visit.block ? `${visit.id} (${visit.block})` : visit.id,
+      num(visit.arrival_minutes)]), `before:${visit.id}`, strategy)));
+  byId("planned-visits").textContent = num(plan.visits.length);
+  byId("planned-time").textContent = num(plan.minutes);
   const state = byId("route-state");
   state.dataset.error = Boolean(plan.required_unvisited.length);
   if (plan.required_unvisited.length) {
@@ -309,16 +334,17 @@ function render(data) {
   const selector = byId("map-layer");
   for (const item of selector.options) item.disabled = item.hidden =
     Boolean(item.value && !data.survey_sources?.[item.value]?.survey_id);
-  selector.value = "";
+  byId("map-layer-label").hidden = !data.survey_sources?.before?.survey_id && !data.survey_sources?.after?.survey_id;
+  selector.value = data.survey_sources?.after?.survey_id ? "after" : "";
   FieldWork.attach(data, {
     row: makeRow, num, request: json, notify: planControls,
     changed: () => { renderRoute(); renderCases(); },
     showVerification: () => openPanel("fieldwork"),
   });
-  const counts = {};
+  let candidates = 0;
   const priorities = new Map();
   for (const {properties: p} of data.points.features) {
-    counts[p.status] = (counts[p.status] || 0) + 1;
+    if (p.status === "changed" || p.status === "missing") candidates++;
     if (p.area_before_m2 !== null) priorities.set(p.id, p.priority);
   }
   const mode = data.route_mode === "blocks" ? "Daftar per blok" : `Giliran ${num(data.settings.budget_min)} menit`;
@@ -332,18 +358,9 @@ function render(data) {
   model.dataset.error = recorded && !same;
   model.textContent = same ? `${modelLabel(afterSource.profile)} · konfigurasi sama pada kedua survei` :
     recorded ? `${modelLabel(beforeSource.profile)} / ${modelLabel(afterSource.profile)} · konfigurasi survei berbeda` : "";
-  byId("stats").replaceChildren(...[
-    [(counts.changed || 0) + (counts.missing || 0), "Kandidat inspeksi"],
-    [counts.coverage || 0, "Cakupan kurang"],
-    [counts.ambiguous || 0, "Pasangan meragukan"],
-  ].map(([value, label]) => {
-    const card = document.createElement("div");
-    card.className = "plan-stat";
-    const count = document.createElement("strong");
-    count.textContent = num(value);
-    card.append(count, label);
-    return card;
-  }));
+  byId("candidate-count").textContent = num(candidates);
+  byId("planned-label").textContent = data.route_mode === "blocks" ? "Dalam daftar" : "Kunjungan terjadwal";
+  byId("planned-time-card").hidden = data.route_mode === "blocks";
   byId("strategy-rows").replaceChildren(...Object.entries(strategies).filter(([key]) => data.plans[key]).map(([key, name]) => {
     const plan = data.plans[key];
     const score = plan.visits.reduce((total, visit) => total + priorities.get(visit.id), 0);
@@ -351,10 +368,13 @@ function render(data) {
   }));
   for (const opt of byId("strategy").options) opt.disabled = opt.hidden = !data.plans[opt.value];
   byId("strategy").value = data.plans.time_aware ? "time_aware" : "priority_only";
+  byId("strategy-details").open = false;
+  byId("strategy-details").hidden = Object.keys(data.plans).length < 2;
   byId("visit-list-title").textContent = data.route_mode === "blocks" ? "Daftar prioritas per blok" : "Urutan kunjungan";
   byId("coverage-ablation").hidden = !data.plans.without_coverage;
   byId("plan-results").hidden = false;
   byId("plan-setup").hidden = true;
+  byId("saved-plans").open = false;
   byId("status-filter").value = "";
   byId("verification-filter").value = "";
   byId("case-search").value = "";
@@ -362,26 +382,31 @@ function render(data) {
   openPanel("map");
   renderRoute();
   renderCases();
+  if (selector.value) selector.onchange();
   byId("result-title").focus();
 }
 
 function planControls(disabled) {
+  pending = disabled;
   for (const id of ["run-plan", "demo", "open-plan"]) byId(id).disabled = disabled;
+  byId("toggle-upload").disabled = disabled;
 }
 
 async function refreshSavedPlans() {
   const {plans} = await json("/api/field-plan");
   const selector = byId("saved-plan");
+  byId("saved-plans").hidden = plans.length === 0;
   const selected = result?.id || selector.value;
   selector.replaceChildren(option("", "Pilih rencana"), ...plans.map(plan => option(plan.id,
     `${plan.name} · ${plan.first_date} – ${plan.second_date}${plan.demo ? " · Simulasi" : ""}`)));
   selector.value = selected;
 }
 
-async function run(action) {
+async function run(action, message = "Membandingkan survei…") {
+  if (pending) return;
   planControls(true);
   byId("plan-results").hidden = true;
-  status("Membandingkan survei dan menyusun rute…");
+  status(message);
   try {
     render(await action());
     status("");
@@ -396,6 +421,7 @@ async function run(action) {
 
 form.addEventListener("submit", event => {
   event.preventDefault();
+  if (byId("plan-options").hidden || pending) return;
   run(async () => {
     const [before, after, network] = await Promise.all([
       layers("before"), layers("after"), field("network").files.length ? readFile(field("network")) : null,
@@ -403,6 +429,9 @@ form.addEventListener("submit", event => {
     if (before.area && after.area && before.area.id === after.area.id) {
       throw new Error("Pilih dua hasil survei yang berbeda.");
     }
+    const first = field("date_before").value, second = field("date_after").value;
+    if (!first || !second) throw new Error("Isi tanggal pengambilan citra untuk kedua survei.");
+    if (first >= second) throw new Error("Tanggal survei terbaru harus setelah survei awal.");
     const payload = {before: before.crowns, after: after.crowns, coverage_before: before.coverage, coverage_after: after.coverage, network};
     payload.name = field("name").value;
     payload.survey_sources = {before: before.source, after: after.source};
@@ -416,16 +445,16 @@ form.addEventListener("submit", event => {
 });
 byId("demo").onclick = () => run(() => json("/api/field-plan/demo", {
   method: "POST", headers: {"Content-Type": "application/json"}, body: "{}",
-}));
+}), "Memuat contoh inspeksi…");
 byId("open-plan-form").onsubmit = event => {
   event.preventDefault();
   const id = byId("saved-plan").value;
-  if (id) run(() => json(`/api/field-plan/${id}`));
+  if (id) run(() => json(`/api/field-plan/${id}`), "Membuka rencana…");
 };
 byId("back-to-setup").onclick = () => {
   byId("plan-results").hidden = true;
   byId("plan-setup").hidden = false;
-  byId("saved-plan").focus();
+  byId("plan-title").focus();
 };
 for (const [index, panel] of resultPanels.entries()) {
   const tab = byId("tab-" + panel);
@@ -558,9 +587,49 @@ byId("export-plan").onclick = () => {
 };
 
 for (const epoch of ["before", "after"]) {
-  byId("project-" + epoch).onchange = () => loadAreas(epoch);
-  byId("area-" + epoch).onchange = () => showSourceProfile(epoch);
+  byId("project-" + epoch).onchange = () => {
+    status("");
+    field("date_" + epoch).value = "";
+    return loadAreas(epoch);
+  };
+  byId("area-" + epoch).onchange = () => updateSourceDate(epoch);
+  field(epoch).onchange = () => updateSourceDate(epoch);
 }
+field("budget_min").oninput = () => {
+  const value = field("budget_min").valueAsNumber;
+  byId("budget-caption").textContent = Number.isFinite(value) ? `${num(value)} menit` : "";
+};
+form.addEventListener("invalid", event => {
+  for (let node = event.target.parentElement; node && node !== form; node = node.parentElement) {
+    if (node.tagName === "DETAILS") node.open = true;
+  }
+}, true);
+
+function renderSetup() {
+  const canCompare = uploadMode || projectCount > 0;
+  byId("survey-empty").hidden = canCompare;
+  byId("survey-pair").hidden = !canCompare;
+  byId("plan-options").hidden = !canCompare;
+  byId("prepare-link").hidden = uploadMode || !projectCount;
+  byId("survey-intro").textContent = uploadMode ?
+    "Untuk tiap tanggal, tambahkan poligon tajuk dan layer cakupan GeoJSON WGS84." :
+    "Pilih hasil survei dari kebun yang sama.";
+  const toggle = byId("toggle-upload");
+  toggle.setAttribute("aria-pressed", String(uploadMode));
+  toggle.textContent = uploadMode ? "Kembali ke hasil analisis" : "Unggah layer GeoJSON";
+  for (const epoch of ["before", "after"]) {
+    byId("project-label-" + epoch).hidden = uploadMode;
+    byId("files-" + epoch).hidden = !uploadMode;
+    showSourceProfile(epoch);
+  }
+}
+
+byId("toggle-upload").onclick = () => {
+  uploadMode = !uploadMode;
+  status("");
+  for (const epoch of ["before", "after"]) updateSourceDate(epoch);
+  renderSetup();
+};
 for (const [key, [name, color]] of Object.entries(statuses)) {
   byId("status-filter").append(option(key, name));
   const item = document.createElement("span");
@@ -571,15 +640,20 @@ for (const [key, [name, color]] of Object.entries(statuses)) {
 }
 json("/api/projects").then(({projects}) => {
   const available = projects.filter(item => (item.geotiff_areas ?? item.areas) > 0);
+  projectCount = available.length;
+  renderSetup();
   for (const epoch of ["before", "after"]) {
     const select = byId("project-" + epoch);
     for (const project of available) select.append(option(project.id, project.name));
   }
   const linked = new URLSearchParams(window.location?.search || "");
   const project = linked.get("project");
-  if (available.some(item => item.id === project) && !byId("project-before").value) {
+  if (!uploadMode && available.some(item => item.id === project) && !byId("project-before").value) {
     byId("project-before").value = project;
     return loadAreas("before", linked.get("area"));
   }
-}).catch(() => status("Riwayat proyek tidak dapat dimuat. Unggah layer untuk melanjutkan.", true));
+}).catch(() => {
+  renderSetup();
+  status("Riwayat proyek tidak dapat dimuat. Kamu masih bisa mengunggah layer atau mencoba contoh.", true);
+});
 refreshSavedPlans().catch(() => status("Riwayat rencana belum dapat dimuat.", true));

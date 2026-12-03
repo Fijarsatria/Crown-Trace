@@ -81,7 +81,8 @@ const FieldWork = (() => {
       item.append(button(`${cases.get(key).id} · ${labels[outcome]}`, () => edit(key, arm.value, "audit_visits")));
       return item;
     }));
-    element("visit-fields").disabled = !selected;
+    visit.hidden = element("visit-fields").disabled = !selected;
+    element("fieldwork-empty").hidden = Boolean(selected);
     const active = selected ? current[selected.kind][selected.caseKey] : null;
     const title = selected ? cases.get(selected.caseKey).id : "";
     element("visit-title").textContent = selected ?

@@ -25,3 +25,12 @@ button,input,select,summary{font:inherit;color:inherit}button{cursor:pointer}but
 @media print{.shell{width:100%}.topbar,.intro-grid,.result-actions,.areas,.map-toolbar,.downloads,.recent,.errors,footer,.map-loading,.photo-details,.map-help{display:none!important}.results{padding:0;animation:none}.result-grid{display:block}.map-card{padding:0;border:0;box-shadow:none}.result-side{display:block}.viewport{height:auto;max-height:none;overflow:hidden}.map-stage{width:100%!important;min-width:0}.map-stage canvas{max-height:145mm;object-fit:contain}.stats>div{break-inside:avoid}.conditions{margin-top:10px}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 
 .run-button.can-run::after{content:"\2192";font-size:20px;line-height:1;margin-left:4px}.viewport.panning,.viewport.panning canvas{cursor:grabbing;user-select:none}.compass{align-content:center}.compass svg{width:22px;height:22px}
+
+[data-temporal="true"] :is(.welcome, #examples-panel, #project-name-row, .preview-column, .drop small, .upload .section-head > .badge) {
+  display: none;
+}
+[data-temporal="true"] .work-grid {
+  grid-template-columns: minmax(0, 720px);
+  justify-content: center;
+  padding-top: 20px;
+}

@@ -4,7 +4,7 @@ Pertanyaan risetnya adalah apakah prioritas berbasis perubahan tajuk dan biaya k
 
 ## Alur WebGIS
 
-1. Proses dua ortomosaik GeoTIFF dari kebun yang sama dan tanggal berbeda. Tombol **Siapkan GeoTIFF** memilih profil **Inspeksi multitemporal · CrownPrompt Fast** di ruang analisis. Pakai profil dan versi segmenter yang sama untuk kedua tanggal, lalu cek keselarasan pada titik tetap di blok tersebut.
+1. Proses dua ortomosaik GeoTIFF dari kebun yang sama dan tanggal berbeda. Tombol **Proses GeoTIFF** memilih profil **Inspeksi multitemporal · CrownPrompt Fast** di ruang analisis. Pakai profil dan versi segmenter yang sama untuk kedua tanggal, lalu cek keselarasan pada titik tetap di blok tersebut.
 2. Buka **Rencanakan inspeksi**. Pilih area tiap tanggal dari proyek GeoTIFF yang sudah tersimpan. Untuk data eksternal, unggah poligon tajuk dan polygon cakupan observasi atau grid tiap tanggal. Ekspor `coverage.geojson` CrownTrace memuat sel yang memiliki piksel kosong. Untuk masukan cakupan, gunakan `grid.geojson`.
 3. Tambahkan jaringan jalur sebagai satu FeatureCollection WGS84 berisi LineString atau MultiLineString dan satu Point untuk pos. Garis yang bersambung harus berbagi titik simpul. Pos harus berada pada simpul dengan toleransi 0,5 m. Jika berkas jalur belum tersedia, gunakan daftar berdasarkan blok dan skor. Nilai blok dibaca dari atribut `block` pada layer tajuk.
 4. Masukkan waktu giliran, perkiraan laju jalan, dan waktu inspeksi per tajuk. ID tajuk awal yang ditetapkan wajib mendapat prioritas saat dapat dimasukkan ke anggaran. Halaman menyebutkan ID wajib yang belum terjadwal. Durasi mencakup perjalanan dari jalur ke tajuk dan kembali, serta perjalanan pulang ke pos.
@@ -38,7 +38,7 @@ Untuk praktik kebun saat ini, petugas mengikuti prosedur rutinnya, kemudian menc
 | Prioritas per menit | 4 | 11,18 menit | Mengunjungi empat kasus berdekatan |
 | Kontrol tanpa filter cakupan | 4 | 10,65 menit | Satu kunjungan menuju area tanpa cakupan memadai |
 
-Gunakan tombol **Lihat simulasi** untuk mereproduksi hasil sintetis. Pembanding lapangan memerlukan data dua tanggal dan log inspeksi.
+Gunakan tombol **Coba contoh** untuk mereproduksi hasil sintetis. Pembanding lapangan memerlukan data dua tanggal dan log inspeksi.
 
 Uji integrasi tambahan membaca 440 poligon tajuk dan 12 sel grid dari keluaran pipeline GeoTIFF contoh. Satu poligon sengaja dihapus pada salinan layer tanggal kedua. Sistem memberi status belum terlihat dan menambahkan kunjungan pada rute 4,45 menit dengan jalur simulasi.
 

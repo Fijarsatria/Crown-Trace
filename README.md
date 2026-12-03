@@ -35,7 +35,7 @@ flowchart TD
 
 ## Mulai
 
-Di Windows, klik dua kali [Buka.cmd](Buka.cmd). CrownTrace langsung membuka **Inspeksi tajuk** di browser. Klik **Lihat simulasi** untuk mencoba, atau buka **Analisis citra** untuk mengolah survei.
+Di Windows, klik dua kali [Buka.cmd](Buka.cmd). Jendela CMD menampilkan log selama WebGIS aktif. Tekan **Ctrl+C** atau tutup jendelanya untuk berhenti. Di browser, pilih **Coba contoh** untuk langsung melihat peta dan urutan kunjungan.
 
 <details>
 <summary>Pasang dependensi jika baru mengunduh proyek</summary>
@@ -53,7 +53,7 @@ Setelah pemasangan, klik dua kali **Buka.cmd**.
 
 Jika browser belum terbuka, buka [halaman Inspeksi Tajuk](http://127.0.0.1:8767/rencana-inspeksi). Log ada di `Sistem/analyses/crowntrace.log`.
 
-Untuk data kebun, siapkan dua GeoTIFF dengan georeferensi yang sudah diperiksa. Pasang QGIS/GDAL dan checkpoint yang sesuai, lalu pilih **Siapkan GeoTIFF** di halaman inspeksi. Gunakan CrownPrompt Fast pada kedua tanggal. Setelah hasil analisis tersimpan, pilih kedua survei, atur waktu giliran, dan tambahkan peta jalur bila tersedia. [Sumber data dan checkpoint](Sistem/docs/DATA_AND_MODELS.md) · [Protokol inspeksi](Sistem/research/PROTOKOL_MULTITEMPORAL.md)
+Untuk data kebun, pilih **Proses GeoTIFF** untuk setiap tanggal. Setelah hasil tersedia, pilih dua survei dan klik **Bandingkan survei**. Waktu kerja bawaan 120 menit. Peta jalur dan pengaturan lain ada di **Pengaturan inspeksi**. [Sumber data dan checkpoint](Sistem/docs/DATA_AND_MODELS.md) · [Protokol inspeksi](Sistem/research/PROTOKOL_MULTITEMPORAL.md)
 
 ## Benchmark
 

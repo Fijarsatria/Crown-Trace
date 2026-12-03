@@ -411,7 +411,7 @@ def make_handler(service):
     return Handler
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--open-browser", action="store_true", help="Buka WebGIS di browser default.")
@@ -422,7 +422,7 @@ def main():
     parser.add_argument("--backend", choices=("compact", "yolo"), default="compact")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--threshold", type=float)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.threshold is not None and not 0.05 <= args.threshold <= 1:
         parser.error("--threshold harus dalam rentang 0.05 hingga 1.")
     if args.segment_weights != SEGMENT_WEIGHTS and not args.segment_weights.is_file():
