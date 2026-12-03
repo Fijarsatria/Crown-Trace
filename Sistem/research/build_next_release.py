@@ -12,8 +12,8 @@ def build(output):
         name=p.relative_to(ROOT).as_posix()
         if "portal_workspace" in p.relative_to(ROOT).parts or p.suffix==".sqlite3":raise ValueError("Private data not allowed")
         items[name]=p
-    for f in ("README.md","README_PAKET_LANJUTAN.md","MULAI_DI_SINI.md","DOKUMENTASI_PROYEK.md","Buka_WebGIS.cmd",
-              "Buka_Demo_Lanjutan.cmd","Buka_Anotasi_Palangka.cmd","data/README_DATASET.md","results/INDEX_HASIL.md","research/INDEX_RISET.md",
+    for f in ("README.md","README_PAKET_LANJUTAN.md","MULAI_DI_SINI.md","DOKUMENTASI_PROYEK.md",
+              "data/README_DATASET.md","results/INDEX_HASIL.md","research/INDEX_RISET.md",
               "research/PANDUAN_PORTAL_LAYANAN.md","research/STATUS_RISET.md","research/ACQUISITION_NEXT.md"):
         add(f)
     for name in ("portal_quality.py","portal_operations.py","portal_server.py","portal_store.py","portal_engine.py","inspection.py","raster_worker.py"):

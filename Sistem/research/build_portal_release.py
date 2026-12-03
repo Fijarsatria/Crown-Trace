@@ -27,8 +27,7 @@ def directory(path,pattern="*",required=True):
         if f.is_file() and "__pycache__" not in f.parts and not any(x.startswith(".") for x in f.relative_to(ROOT).parts):
             add(f)
 for name in ("README.md","README_PAKET_PORTAL.md","MULAI_DI_SINI.md","requirements.txt","requirements-optional.txt",
-    "requirements-baselines.txt","Buka_WebGIS.cmd","Buka_Riset_WebGIS.cmd","Buka_Operasional_WebGIS.cmd",
-    "Atur_Admin_CrownTrace.cmd","Pasang_CrownTrace.cmd"):
+    "requirements-baselines.txt"):
     add(name)
 directory("crowntrace","*.py");directory("research","*.py");directory("web");directory("design-system/crowntrace-services")
 for f in (ROOT/"tests").glob("*.py"):add(f)

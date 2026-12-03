@@ -35,19 +35,19 @@ flowchart TD
 
 ## Mulai
 
-Di Windows, buka [Buka.cmd](Buka.cmd), pilih **1. Inspeksi tajuk**, lalu klik **Lihat simulasi**. Gunakan **2. Analisis citra** untuk mengolah survei.
+Di Windows, klik dua kali [Buka.pyw](Buka.pyw). CrownTrace langsung membuka **Inspeksi tajuk** di browser. Klik **Lihat simulasi** untuk mencoba, atau buka **Analisis citra** untuk mengolah survei.
 
 <details>
-<summary>Jalankan dari PowerShell</summary>
+<summary>Pasang dependensi jika baru mengunduh proyek</summary>
 
 Jalankan perintah ini dari folder utama proyek.
 
 ```powershell
 python -m venv .venv
 & .\.venv\Scripts\python.exe -m pip install -r Sistem/requirements.txt
-Set-Location Sistem
-& ..\.venv\Scripts\python.exe -m crowntrace.server --port 8767 --open-browser --browser-page /rencana-inspeksi
 ```
+
+Setelah pemasangan, klik dua kali **Buka.pyw**.
 
 </details>
 

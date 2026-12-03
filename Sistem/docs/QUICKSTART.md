@@ -2,18 +2,16 @@
 
 ## Simulasi inspeksi
 
-Di Windows, buka **Buka.cmd** dari folder utama, pilih **1. Inspeksi tajuk**, lalu klik **Lihat simulasi**. Simulasi memakai tajuk dan jaringan jalur sintetis. Rencana, status verifikasi, dan catatan dapat disimpan di komputer lokal.
+Di Windows, klik dua kali **Buka.pyw** dari folder utama. Halaman **Inspeksi tajuk** terbuka di browser. Klik **Lihat simulasi** untuk mencoba rute dengan tajuk dan jaringan jalur sintetis.
 
-Untuk menjalankan server dari PowerShell, mulai dari folder utama proyek.
+Jika baru mengunduh proyek, pasang dependensi sekali dari folder utama.
 
 ```powershell
 python -m venv .venv
 & .\.venv\Scripts\python.exe -m pip install -r Sistem/requirements.txt
-Set-Location Sistem
-& ..\.venv\Scripts\python.exe -m crowntrace.server --port 8767 --open-browser --browser-page /rencana-inspeksi
 ```
 
-Buka [halaman inspeksi](http://127.0.0.1:8767/rencana-inspeksi) jika browser belum terbuka. Biarkan terminal server berjalan.
+Setelah pemasangan, buka **Buka.pyw**. Jika browser belum terbuka, buka [halaman inspeksi](http://127.0.0.1:8767/rencana-inspeksi). Log tersedia di `Sistem/analyses/crowntrace.log`.
 
 ## Survei GeoTIFF
 
