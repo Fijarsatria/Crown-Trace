@@ -17,7 +17,8 @@ def main():
     errors = []
     required = [
         PROJECT / "Riset.ipynb",
-        PROJECT / "Buka.pyw",
+        PROJECT / "Buka.cmd",
+        SYSTEM / "buka.py",
         SYSTEM / "crowntrace/server.py",
         SYSTEM / "web/workspace.html",
         SYSTEM / "web/workspace.js",
@@ -123,7 +124,7 @@ def main():
             print(" -", err)
         return 1
     print("\nPASS: tata letak, dataset, bobot, 28 contoh uji, dan sintaks notebook ditemukan.")
-    print("Klik dua kali Buka.pyw untuk membuka Inspeksi tajuk.")
+    print("Klik dua kali Buka.cmd untuk membuka Inspeksi tajuk.")
     return 0
 
 

@@ -2,7 +2,7 @@
 
 ## Simulasi inspeksi
 
-Di Windows, klik dua kali **Buka.pyw** dari folder utama. Halaman **Inspeksi tajuk** terbuka di browser. Klik **Lihat simulasi** untuk mencoba rute dengan tajuk dan jaringan jalur sintetis.
+Di Windows, klik dua kali **Buka.cmd** dari folder utama. Halaman **Inspeksi tajuk** terbuka di browser. Klik **Lihat simulasi** untuk mencoba rute dengan tajuk dan jaringan jalur sintetis.
 
 Jika baru mengunduh proyek, pasang dependensi sekali dari folder utama.
 
@@ -11,7 +11,7 @@ python -m venv .venv
 & .\.venv\Scripts\python.exe -m pip install -r Sistem/requirements.txt
 ```
 
-Setelah pemasangan, buka **Buka.pyw**. Jika browser belum terbuka, buka [halaman inspeksi](http://127.0.0.1:8767/rencana-inspeksi). Log tersedia di `Sistem/analyses/crowntrace.log`.
+Setelah pemasangan, buka **Buka.cmd**. Jika browser belum terbuka, buka [halaman inspeksi](http://127.0.0.1:8767/rencana-inspeksi). Log tersedia di `Sistem/analyses/crowntrace.log`.
 
 ## Survei GeoTIFF
 

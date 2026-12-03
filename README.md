@@ -35,7 +35,7 @@ flowchart TD
 
 ## Mulai
 
-Di Windows, klik dua kali [Buka.pyw](Buka.pyw). CrownTrace langsung membuka **Inspeksi tajuk** di browser. Klik **Lihat simulasi** untuk mencoba, atau buka **Analisis citra** untuk mengolah survei.
+Di Windows, klik dua kali [Buka.cmd](Buka.cmd). CrownTrace langsung membuka **Inspeksi tajuk** di browser. Klik **Lihat simulasi** untuk mencoba, atau buka **Analisis citra** untuk mengolah survei.
 
 <details>
 <summary>Pasang dependensi jika baru mengunduh proyek</summary>
@@ -47,7 +47,7 @@ python -m venv .venv
 & .\.venv\Scripts\python.exe -m pip install -r Sistem/requirements.txt
 ```
 
-Setelah pemasangan, klik dua kali **Buka.pyw**.
+Setelah pemasangan, klik dua kali **Buka.cmd**.
 
 </details>
 

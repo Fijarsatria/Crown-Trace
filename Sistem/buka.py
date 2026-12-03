@@ -10,8 +10,8 @@ from time import monotonic, sleep
 import webbrowser
 
 
-ROOT = Path(__file__).resolve().parent
-SYSTEM = ROOT / "Sistem"
+SYSTEM = Path(__file__).resolve().parent
+ROOT = SYSTEM.parent
 PORT = 8767
 URL = f"http://127.0.0.1:{PORT}/rencana-inspeksi"
 LOG = SYSTEM / "analyses" / "crowntrace.log"
