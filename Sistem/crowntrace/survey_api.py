@@ -149,7 +149,8 @@ class SurveyService:
                     if options.get('segment',True):segmenter=selected_mask
                     tile_size=survey_tile_size(name)
                 run_survey(source, folder / "result", detector, segmenter, blocks,
-                           tile_size=tile_size,threshold=threshold, progress=progress)
+                           tile_size=tile_size,threshold=threshold, progress=progress,
+                           restrict_to_blocks=options.get("restrict_to_blocks", False))
             details.update(status="done", phase="selesai", completed=1, total=1)
         except Exception as error:
             LOGGER.exception("Survei %s gagal", details["id"])

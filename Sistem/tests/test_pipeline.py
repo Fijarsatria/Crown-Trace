@@ -128,8 +128,9 @@ def test_http_loopback_serves_web(tmp_path):
         try:
             address = "http://127.0.0.1:" + str(server.server_port)
             with urlopen(address, timeout=5) as response:
-                html=response.read().decode()
-                assert "Unggah citra lahan" in html and 'id="map-canvas"' in html
+                assert 'href="/dashboard"' in response.read().decode()
+            with urlopen(address + "/dashboard", timeout=5) as response:
+                html = response.read().decode()
                 assert 'id="files"' in html and 'multiple' in html
             with urlopen(address + "/workspace/fonts/dm-sans.woff2", timeout=5) as response:
                 assert response.headers.get_content_type()=="font/woff2" and response.read(4)==b"wOF2"

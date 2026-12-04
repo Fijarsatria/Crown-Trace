@@ -13,7 +13,7 @@ import pytest
 from crowntrace.compact import CompactDetector
 from crowntrace.inference import Detection
 from crowntrace.server import Service, make_handler
-from crowntrace.survey import DETECT_WEIGHTS, encode_objects, gdal_launcher, grid, select
+from crowntrace.survey import DETECT_WEIGHTS, GeoRaster, encode_objects, gdal_launcher, grid, select
 from crowntrace.survey_api import SAMPLE
 
 
@@ -71,6 +71,21 @@ def demo_boundaries():
         result.append({"type": "Feature", "properties": {"name": name},
                        "geometry": {"type": "Polygon", "coordinates": [ring]}})
     return {"type": "FeatureCollection", "features": result}
+
+
+@pytest.mark.skipif(gdal_launcher() is None or not SAMPLE.is_file(), reason="QGIS dan GeoTIFF contoh diperlukan")
+def test_selected_block_skips_outside_windows_and_masks_the_boundary():
+    with GeoRaster(SAMPLE) as raster:
+        blocks = demo_boundaries()["features"][:1]
+        raster.request({"method": "blocks", "features": blocks, "restrict": True})
+        outside = (1800, 200, 2200, 500)
+        assert raster.window(outside, core=outside, tile="outside") == b""
+        crossing = (1200, 200, 1600, 500)
+        channels = raster.window(crossing, core=crossing, tile="edge")
+        width = crossing[2] - crossing[0]
+        y = 80
+        assert channels[(y * width + 120) * 4 + 3] > 0
+        assert channels[(y * width + 280) * 4 + 3] == 0
 
 
 @pytest.mark.skipif(gdal_launcher() is None or not SAMPLE.is_file(), reason="QGIS dan GeoTIFF contoh diperlukan")

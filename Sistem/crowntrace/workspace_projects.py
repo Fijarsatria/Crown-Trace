@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from queue import Queue
 from threading import RLock, Thread
+from time import perf_counter_ns
 from uuid import uuid4
 import hashlib
 import json
@@ -14,12 +15,17 @@ import shutil
 
 from .lab_segmentation import MAX_UPLOAD,HINTS,WORKSPACE_PHOTO_SUFFIXES,workspace_profile
 from .lab_batch_map import compose_workspace
+from .survey import GeoRaster, validate_blocks
 from .survey_api import MAX_SURVEY_BYTES
 from . import inventory
 
 LOG = logging.getLogger(__name__)
 ID = r"[a-f0-9]{32}"
 ACTIVE = {"queued", "running", "mapping", "pausing"}
+
+
+def elapsed_ms(started_ns):
+    return round((perf_counter_ns() - started_ns) / 1_000_000, 3)
 
 
 def now():
@@ -52,6 +58,7 @@ class WorkspaceProjects:
         self.lock = RLock()
         self.queue = Queue()
         self.uploading = set()
+        self.analysis_started = {}
         self.worker = None
         self.recover()
 
@@ -80,8 +87,7 @@ class WorkspaceProjects:
             except (OSError, ValueError, KeyError):
                 LOG.warning("Tidak dapat membaca satu proyek lokal: %s", path.parent.name)
 
-    @staticmethod
-    def _public(p, *, detail=True):
+    def _public(self, p, *, detail=True):
         counts = Counter(f["status"] for f in p["files"])
         fields = {key: p[key] for key in ("id", "name", "status", "created_at", "updated_at", "phase", "current", "map_error")}
         fields.update(total=len(p["files"]), uploaded=len(p["files"])-counts["waiting"], waiting=counts["waiting"],
@@ -90,7 +96,13 @@ class WorkspaceProjects:
                       geotiff_areas=sum(a.get("mode") == "geotiff" for a in p.get("areas", [])))
         fields['image_hint']=p.get('image_hint','auto')
         if detail:
-            fields["files"] = [{k: f.get(k) for k in ("id", "name", "size", "kind", "status", "error", "trees", "masks")} for f in p["files"]]
+            starting = self.analysis_started.get(p["id"])
+            fields["analysis_elapsed_ms"] = (elapsed_ms(starting)
+                                             if starting is not None and p["status"] in {"running", "mapping", "pausing"}
+                                             else None)
+            fields["analysis_ms"] = p.get("analysis_ms")
+            fields["files"] = [{**{k: f.get(k) for k in ("id", "name", "size", "kind", "status", "error", "trees", "masks", "analysis_ms")},
+                                "has_blocks": "blocks" in f} for f in p["files"]]
         return fields
 
     def list(self):
@@ -130,6 +142,12 @@ class WorkspaceProjects:
         hint=payload.get('image_hint','auto')
         if not isinstance(hint,str) or hint not in HINTS:raise ValueError('Jenis citra tidak dikenal.')
         slots=self.file_slots(payload.get("files"))
+        blocks = payload.get("blocks")
+        if blocks is not None:
+            if len(slots) != 1 or slots[0]["kind"] != "geotiff":
+                raise ValueError("Pemilihan blok berlaku untuk satu berkas GeoTIFF.")
+            validate_blocks(blocks)
+            slots[0]["blocks"] = blocks
         pid=uuid4().hex; label=payload.get("name") or "Pemetaan baru"
         if not isinstance(label,str):raise ValueError("Nama pekerjaan tidak valid.")
         p={"id":pid,"name":label.strip()[:80] or "Pemetaan baru","image_hint":hint,"status":"uploading","created_at":now(),"updated_at":now(),
@@ -180,6 +198,8 @@ class WorkspaceProjects:
                 if not digest:
                     with target.open('rb') as stream:digest=hashlib.file_digest(stream,'sha256').hexdigest()
                 after.update(status='uploaded',sha256=digest)
+                if "blocks" in before:
+                    after["blocks"] = before["blocks"]
             draft.update(status='ready',phase='Berkas lama siap dianalisis ulang');self._save(draft)
         return self.start(p['id'])
 
@@ -214,6 +234,48 @@ class WorkspaceProjects:
         finally:
             pending.unlink(missing_ok=True)
             with self.lock:self.uploading.discard(key)
+
+    def scope_source(self, project):
+        files = project["files"]
+        if (project["status"] != "ready" or len(files) != 1 or
+                files[0]["kind"] != "geotiff" or files[0]["status"] != "uploaded"):
+            raise ValueError("Unggah satu ortomosaik GeoTIFF untuk memilih area di peta.")
+        return self.root / project["id"] / "inputs" / files[0]["id"]
+
+    def scope_preview(self, pid):
+        with self.lock:
+            source = self.scope_source(self._load(pid))
+        with GeoRaster(source) as raster:
+            return raster.window((0, 0, raster.info["width"], raster.info["height"]), limit=2000)
+
+    def start_with_scope(self, pid, payload):
+        rings = payload.get("rings") if isinstance(payload, dict) else None
+        if not isinstance(rings, list) or len(rings) > 500:
+            raise ValueError("Pilih area deteksi yang valid.")
+        for ring in rings:
+            if not isinstance(ring, list) or len(ring) < 3 or any(
+                not isinstance(point, list) or len(point) != 2 or
+                any(type(value) not in (int, float) or not 0 <= value <= 1 for value in point)
+                for point in ring
+            ):
+                raise ValueError("Setiap area memerlukan minimal tiga titik di dalam citra.")
+        with self.lock:
+            source = self.scope_source(self._load(pid))
+        blocks = None
+        if rings:
+            with GeoRaster(source) as raster:
+                blocks = raster.request({"method": "drawn_blocks", "rings": rings})
+        with self.lock:
+            project = self._load(pid)
+            if self.scope_source(project) != source:
+                raise ValueError("Sumber ortomosaik telah berubah.")
+            slot = project["files"][0]
+            if blocks is None:
+                slot.pop("blocks", None)
+            else:
+                slot["blocks"] = blocks
+            self._save(project)
+            return self.start(pid)
 
     def start(self,pid,*,retry=False):
         with self.lock:
@@ -250,7 +312,10 @@ class WorkspaceProjects:
                     for f in p["files"]:
                         if f["status"]=="processing":f["status"]="uploaded"
                     self._save(p)
-            finally:self.queue.task_done()
+            finally:
+                with self.lock:
+                    self.analysis_started.pop(pid, None)
+                self.queue.task_done()
 
     def _phase(self,pid,phase):
         with self.lock:
@@ -260,7 +325,7 @@ class WorkspaceProjects:
     def _photo(self,source,name,progress,*,hint='auto'):
         return self.segmentation.analyze_bytes(source.read_bytes(),name,"workspace",hint=hint)
 
-    def _geo(self,source,name,progress,*,hint='auto'):
+    def _geo(self,source,name,progress,*,hint='auto',blocks=None):
         if not self.surveys or not self.surveys.health()["ready"]:raise ValueError("Pembaca GeoTIFF belum siap.")
         with source.open('rb') as data:
             if data.read(4) not in (b'II*\x00',b'MM\x00*',b'II+\x00',b'MM\x00+'):
@@ -270,14 +335,16 @@ class WorkspaceProjects:
         except OSError:shutil.copyfile(source,folder/"input.tif")
         with self.surveys.lock:self.surveys.active.add(detail["id"])
         selected=workspace_profile(None,hint,self.segmentation.status()['profiles'])
-        self.surveys.work(folder,detail,{"segment":True,'research_profile':selected},on_progress=progress)
+        self.surveys.work(folder,detail,{"segment":True,"research_profile":selected,"blocks":blocks,
+                                        "restrict_to_blocks":blocks is not None},on_progress=progress)
         info=self.surveys.load(folder)
         if info["status"]!="done":raise ValueError(info.get("detail") or "Peta GeoTIFF gagal diproses.")
         s=read_json(folder/"result"/"summary.json");root=f"/api/surveys/{detail['id']}"
         area=sum(b.get("area_ha",0) for b in s["blocks"]);covered=sum(b.get("covered_ha",0) for b in s["blocks"])
         return {"id":detail["id"],"mode":"geotiff","source_files":[name],"images":1,"width":s["width"],"height":s["height"],
                 "displayed_candidates":s["points"],"displayed_masks":s["crowns"],"visual_counts":s["visual_counts"],"covered_ha":covered,"area_ha":area,"profile":selected,"detector":s.get('detector'),
-                "survey_model":{key:s[key] for key in ("detector","segmenter","tile_size","threshold","overlap") if key in s},
+                "survey_model":{key:s[key] for key in ("detector","segmenter","tile_size","tile_count","processed_tiles","threshold","overlap") if key in s},
+                "restrict_to_blocks":s.get("restrict_to_blocks",False),"survey_blocks":s["blocks"],
                 "relative_coverage_pct":100*covered/area if area else None,"details_url":root+"/map.json","crs":s["crs"],
                 "files":{"original.jpg":root+"/preview.png","summary.json":root+"/summary.json","trees.geojson":root+"/trees.geojson","crowns.geojson":root+"/crowns.geojson","grid.geojson":root+"/grid.geojson","coverage.geojson":root+"/coverage.geojson","crowntrace.gpkg":root+"/crowntrace.gpkg"},
                 "note":"Posisi menggunakan georeferensi pada berkas. Validasi koordinat dan jumlah masih diperlukan; contoh MOPAD memakai koordinat demonstrasi."}
@@ -289,6 +356,8 @@ class WorkspaceProjects:
         with self.lock:
             p=self._load(pid)
             if p["status"]!="queued":return
+            started_ns = perf_counter_ns()
+            self.analysis_started[pid] = started_ns
             p.update(status="running",phase="Mulai analisis",current=None);self._save(p)
         while True:
             with self.lock:
@@ -297,7 +366,8 @@ class WorkspaceProjects:
                     p.update(status="paused",phase="Dijeda. Hasil yang selesai sudah tersimpan.",current=None,pause_requested=False);self._save(p);return
                 f=next((f for f in p["files"] if f["status"]=="uploaded"),None)
                 if f is None:break
-                previous=next((x for x in p["files"] if x["status"]=="done" and x.get("sha256")==f.get("sha256") and x["kind"]==f["kind"]),None)
+                previous=next((x for x in p["files"] if x["status"]=="done" and x.get("sha256")==f.get("sha256") and
+                               x["kind"]==f["kind"] and x.get("blocks")==f.get("blocks")),None)
                 if previous:
                     f.update(status="duplicate",duplicate_of=previous["id"]);self._save(p);continue
                 f.update(status="processing",error=None);p.update(current=f["name"],phase="Menganalisis foto" if f["kind"]=="photo" else "Memetakan GeoTIFF");self._save(p)
@@ -305,8 +375,11 @@ class WorkspaceProjects:
             try:
                 fn=self.photo_runner if kind=="photo" else self.geo_runner
                 kwargs={'hint':p.get('image_hint','auto')} if (self.default_photo if kind=='photo' else self.default_geo) else {}
+                if kind == "geotiff" and self.default_geo and "blocks" in f:
+                    kwargs["blocks"] = f["blocks"]
+                file_started_ns = perf_counter_ns()
                 result=fn(self.root/pid/"inputs"/fid,name,lambda phase,*counts:self._phase(pid,f"{phase}"+(f" ({counts[0]}/{counts[1]})" if len(counts)>1 and counts[1] else "")),**kwargs)
-                updates={"status":"done","result":result,"trees":result.get("trees",result.get("displayed_candidates")),"masks":result.get("crowns",result.get("displayed_masks")),"error":None}
+                updates={"status":"done","result":result,"trees":result.get("trees",result.get("displayed_candidates")),"masks":result.get("crowns",result.get("displayed_masks")),"error":None,"analysis_ms":elapsed_ms(file_started_ns)}
             except Exception as error:
                 LOG.warning("Berkas analisis gagal (%s): %s",fid,type(error).__name__)
                 detail=str(error) if isinstance(error,ValueError) else "Citra tidak dapat dibaca atau diproses. Periksa format dan bobot model."
@@ -332,7 +405,7 @@ class WorkspaceProjects:
         for i,a in enumerate(areas,1):a["name"]=f"Area {i}"
         with self.lock:
             p=self._load(pid);failed=any(f["status"]=="error" for f in p["files"])
-            p.update(areas=areas,map_error=map_error,status="partial" if failed or map_error else "done",phase="Hasil tersimpan" if areas else "Belum ada berkas yang berhasil",current=None,pause_requested=False);self._save(p)
+            p.update(areas=areas,map_error=map_error,status="partial" if failed or map_error else "done",phase="Hasil tersimpan" if areas else "Belum ada berkas yang berhasil",current=None,pause_requested=False,analysis_ms=elapsed_ms(started_ns));self._save(p)
 
     @staticmethod
     def body(handler):
@@ -349,11 +422,13 @@ class WorkspaceProjects:
                 if method=="GET":handler.send_json(200,{"projects":self.list()})
                 else:handler.send_json(201,self.create(self.body(handler)))
                 return
-            match=re.fullmatch(rf"/api/projects/({ID})(?:/(result|start|pause|retry|rerun|append|discard-pending|inventory|export/(?:xlsx|pdf|docx|layers)|files/({ID})))?",path)
+            match=re.fullmatch(rf"/api/projects/({ID})(?:/(result|start|pause|retry|rerun|append|discard-pending|inventory|scope|ortho\.png|export/(?:xlsx|pdf|docx|layers)|files/({ID})))?",path)
             if not match:raise FileNotFoundError("Pekerjaan tidak ditemukan.")
             pid,action,fid=match.groups()
             if method=="GET" and action in {None,"result"}:
                 handler.send_json(200,self.result(pid) if action else self.get(pid));return
+            if method == "GET" and action == "ortho.png":
+                handler.send_bytes(200, self.scope_preview(pid), "image/png");return
             if method == "GET" and action and action.startswith("export/"):
                 with self.lock:
                     p = self._load(pid)
@@ -381,6 +456,8 @@ class WorkspaceProjects:
                     handler.send_json(200,self.upload(pid,fid,length,handler.rfile));return
                 if action in {"start","retry","pause"}:
                     handler.send_json(202,self.pause(pid) if action=="pause" else self.start(pid,retry=action=="retry"));return
+                if action == "scope":
+                    handler.send_json(202, self.start_with_scope(pid, self.body(handler)));return
                 if action=='rerun':handler.send_json(202,self.rerun(pid,self.body(handler)));return
                 if action=="append":handler.send_json(200,self.append(pid,self.body(handler)));return
                 if action=="discard-pending":handler.send_json(200,self.discard_pending(pid));return

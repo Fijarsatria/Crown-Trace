@@ -82,7 +82,9 @@ class SegmentationLab:
         separate=sorted((root/'01_MOPAD_HITUNG_DAN_MASK').glob('*.jpg'))[:1]+sorted((root/'04_PALANGKA_UJI_EKSTERNAL').glob('*.png'))[:1]
         maps=sorted((root/'06_PETA_GEOTIFF').glob('02_*.tif'))
         flight=ROOT/'results/mapping_20261126/palangka_mosaic_unique/Palangka_Mosaik_Relatif.png'
-        return {'mosaic':mosaic,'separate':separate,'map':maps,'large':large,'flight':[flight] if flight.is_file() else []}
+        full_map = root / '06_PETA_GEOTIFF'
+        return {'mosaic':mosaic,'separate':separate,'map':maps,'large':large,'flight':[flight] if flight.is_file() else [],
+                'orthomosaic':sorted(full_map.glob('01_*.tif')), 'blocks':sorted(full_map.glob('01_*.geojson'))}
 
     def status(self):
         from .photo import profile
@@ -114,11 +116,13 @@ class SegmentationLab:
         if path == '/api/segmentation/examples':
             handler.send_json(200,{key:[{'name':f.name,'url':f'/api/segmentation/example/{key}/{i}'} for i,f in enumerate(files)] for key,files in self.examples().items()})
             return
-        example=re.fullmatch(r'/api/segmentation/example/(mosaic|separate|map|large|flight)/(\d{1,3})',path)
+        example=re.fullmatch(r'/api/segmentation/example/(mosaic|separate|map|large|flight|orthomosaic|blocks)/(\d{1,3})',path)
         if example:
             files=self.examples()[example[1]];i=int(example[2])
             if i<len(files):
-                f=files[i];handler.send_path(f,{'.jpg':'image/jpeg','.png':'image/png','.tif':'image/tiff'}[f.suffix.lower()]);return
+                f=files[i]
+                content_type = {'.jpg':'image/jpeg','.png':'image/png','.tif':'image/tiff','.geojson':'application/geo+json'}[f.suffix.lower()]
+                handler.send_path(f,content_type);return
             handler.send_json(404,{'detail':'Contoh tidak tersedia.'});return
         if path == "/api/segmentation/status":
             handler.send_json(200, self.status())

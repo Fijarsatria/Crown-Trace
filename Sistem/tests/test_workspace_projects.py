@@ -56,11 +56,19 @@ def test_workspace_accepts_and_decodes_original_avif(tmp_path):
         decode_photo(saved[:20], workspace=True)
 
 
-def test_upload_resume_duplicate_and_saved_results(tmp_path):
+def test_upload_resume_duplicate_and_saved_results(tmp_path, monkeypatch):
+    clock = [0]
+    monkeypatch.setattr("crowntrace.workspace_projects.perf_counter_ns", lambda: clock[0])
     calls=[]
     def runner(source,name,progress):
+        clock[0] += 12_000_000
         calls.append(name);return photo_result(name,f'{len(calls):032x}')
-    service=WorkspaceProjects(tmp_path,None,photo_runner=runner,composer=composition)
+
+    def timed_compose(ids):
+        clock[0] += 8_000_000
+        return composition(ids)
+
+    service=WorkspaceProjects(tmp_path,None,photo_runner=runner,composer=timed_compose)
     records=[('a.jpg',b'alpha'),('b.jpg',b'beta'),('duplicate.jpg',b'alpha')]
     p=create(service,records);pid=p['id'];first=p['files'][0]
     with pytest.raises(ValueError):service.upload(pid,first['id'],5,BytesIO(b'bad'))
@@ -68,14 +76,17 @@ def test_upload_resume_duplicate_and_saved_results(tmp_path):
     service.upload(pid,first['id'],5,BytesIO(b'alpha'))
     with pytest.raises(ValueError):service.start(pid)
     # New instance after the original browser/server is gone; first upload is retained.
-    reopened=WorkspaceProjects(tmp_path,None,photo_runner=runner,composer=composition)
+    reopened=WorkspaceProjects(tmp_path,None,photo_runner=runner,composer=timed_compose)
     assert reopened.get(pid)['uploaded']==1
     upload_all(reopened,p,records);assert reopened.get(pid)['status']=='ready'
     reopened.start(pid);done=wait(reopened,pid,{'done'})
     assert done['succeeded']==2 and done['duplicates']==1 and done['areas']==2
+    assert done['analysis_ms'] == 32 and done['analysis_elapsed_ms'] is None
+    assert [file['analysis_ms'] for file in done['files']] == [12, 12, None]
     assert calls==['a.jpg','b.jpg']
     again=WorkspaceProjects(tmp_path,None,photo_runner=runner,composer=composition)
     assert again.list()[0]['id']==pid and again.get(pid)['status']=='done'
+    assert again.get(pid)['analysis_ms'] == 32
     assert len(again.result(pid)['areas'])==2
     assert all('objects' not in area for area in again.result(pid)['areas'])
 

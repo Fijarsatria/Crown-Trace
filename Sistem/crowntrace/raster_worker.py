@@ -66,6 +66,7 @@ class Raster:
         if not all(self.bands) or any(self.ds.GetRasterBand(i).DataType != gdal.GDT_Byte for i in self.bands):
             raise ValueError("Gunakan GeoTIFF RGB 8-bit.")
         self.alpha = bands.get(gdal.GCI_AlphaBand)
+        self.restrict_to_blocks = False
         self.blocks = []
         self.grid = []
         self.cell_area = {}
@@ -92,7 +93,7 @@ class Raster:
             return orient(projected, sign=1.0)
         return projected
 
-    def meta_blocks(self, features):
+    def meta_blocks(self, features, restrict=False):
         footprint = self.geometry(box(0, 0, self.width, self.height))
         self.valid_geo(footprint)
         specified = features is not None
@@ -116,8 +117,22 @@ class Raster:
                 self.blocks.append((name, native))
         self.areas = [transform(self.to_area, geom).area for _, geom in self.blocks]
         self.block_tree = STRtree([geom for _, geom in self.blocks])
+        self.restrict_to_blocks = restrict
         self.covered = np.zeros(len(self.blocks), dtype=float)
         return len(self.blocks)
+
+    def drawn_blocks(self, rings):
+        features = []
+        for index, ring in enumerate(rings, 1):
+            pixel = shape({"type": "Polygon",
+                           "coordinates": [[(x * self.width, y * self.height) for x, y in ring]]})
+            if not pixel.is_valid or pixel.area < 1:
+                raise ValueError(f"Area {index} tidak valid. Gambar batas yang tidak berpotongan.")
+            geographic = self.valid_geo(self.geometry(pixel))
+            features.append(feature(geographic, {"name": f"Area pilihan {index}"}))
+        # Apply the same overlap and bounds checks used for an imported block layer.
+        self.meta_blocks(features, restrict=True)
+        return collection(features)
 
     def pixels(self, rect, limit=None):
         x, y, right, bottom = rect
@@ -199,6 +214,8 @@ class Raster:
         blocks_by_label = {name: Counter() for name, _ in self.blocks}
         for obj in objects:
             point, block = self.point(*obj["center"])
+            if self.restrict_to_blocks and block is None:
+                continue
             label = obj.get("visual_label", "Unassigned")
             visual_counts[label] += 1
             cell_counts[obj["core_tile"]] += 1
@@ -262,11 +279,22 @@ class Raster:
         limit = request.get("limit")
         if limit is None and (rect[2] - rect[0]) * (rect[3] - rect[1]) > 2048**2:
             raise ValueError("Jendela pemrosesan terlalu besar.")
+        scoped = self.restrict_to_blocks and limit is None
+        if scoped:
+            indices = self.block_tree.query(self.geometry(box(*rect)), predicate="intersects")
+            if request.get("core") and not len(indices):
+                return b""
         rgb, valid = self.pixels(rect, limit)
         if request.get("core"):
             x, y, _, _ = rect
             lx, ly, rx, ry = request["core"]
             self.coverage(request["tile"], request["core"], valid[ly-y:ry-y, lx-x:rx-x])
+        if scoped:
+            x, y, right, bottom = rect
+            inside = np.zeros(valid.shape, dtype=bool)
+            for index in indices:
+                inside |= self.rasterize(self.blocks[index][1], x, y, right - x, bottom - y)
+            valid[~inside] = 0
         if limit:
             data = BytesIO()
             Image.fromarray(np.dstack((rgb, valid))).save(data, "PNG", compress_level=3)
@@ -355,7 +383,9 @@ def main():
             if method == "image":
                 output = raster.image(request)
             elif method == "blocks":
-                output = raster.meta_blocks(request.get("features"))
+                output = raster.meta_blocks(request.get("features"), request.get("restrict", False))
+            elif method == "drawn_blocks":
+                output = raster.drawn_blocks(request["rings"])
             elif method == "export":
                 objects = json.loads(Path(request["objects"]).read_text(encoding="utf-8"))
                 output = raster.export(request["destination"], objects)

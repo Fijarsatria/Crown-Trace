@@ -2,13 +2,13 @@
 
 **Inventaris pohon kelapa sawit dari citra drone**
 
-CrownTrace menghitung pohon dari satu atau beberapa citra dan menampilkan hasilnya di peta. Pengguna bisa menambah foto pada proyek yang sama, mengoreksi titik pohon, menggambar jalur kebun, dan menghasilkan laporan inventaris.
+CrownTrace menghitung pohon dari satu atau beberapa citra dan menampilkan hasilnya di peta. Pada ortomosaik GeoTIFF, pengguna dapat menggambar area yang ingin dianalisis, mengimpor batas blok, mengoreksi hasil, dan mengekspor inventaris.
 
 ![Contoh citra kebun untuk inventaris sawit](Sistem/web/workspace-preview.svg)
 
 ## Mulai
 
-Klik dua kali **Buka.cmd** di Windows. Dari beranda, pilih **Mulai analisis**. Jendela CMD menampilkan log dan dapat ditutup untuk menghentikan aplikasi.
+Klik dua kali **Buka.cmd** di Windows. Dari beranda, pilih **Buka Dashboard**. Jendela CMD menampilkan log dan dapat ditutup untuk menghentikan aplikasi.
 
 <details>
 <summary>Pemasangan awal</summary>
@@ -24,10 +24,16 @@ GeoTIFF memerlukan QGIS/GDAL. Untuk inferensi, siapkan checkpoint sesuai [refere
 
 </details>
 
+## Hosting
+
+Jalankan `docker build -t crowntrace .` dari folder proyek yang memuat bobot model aktif. Untuk hosting, jalankan image di satu instance dengan HTTPS, teruskan port `8080`, atur secret `CROWNTRACE_ACCESS_PASSWORD`, dan gunakan disk persisten yang dapat ditulis pengguna UID `10001` pada `/var/lib/crowntrace`. Nama pengguna untuk masuk adalah `crowntrace`. Satu instance merupakan ruang kerja bersama bagi pengguna yang memiliki sandi.
+
+Konteks build mencakup kode, aset web, dan bobot yang diperlukan untuk inferensi. Model dan data lokal yang dikecualikan Git tidak tersedia ketika membangun langsung dari clone GitHub. Gunakan image registry privat untuk mengirim image ke server.
+
 ## Alur pengguna
 
-1. **Unggah.** Pilih JPG, PNG, AVIF, atau GeoTIFF. Foto biasa langsung terlihat pada pratinjau. GeoTIFF tampil setelah dibaca oleh pemroses.
-2. **Analisis.** CrownTrace menandai pohon dan menyajikan jumlah per area. Tambahkan foto tanpa membuat proyek baru. Peta disusun lagi dari hasil yang sudah tersimpan dan foto tambahan.
+1. **Unggah.** Pilih JPG, PNG, AVIF, atau GeoTIFF. Untuk satu GeoTIFF, tekan **Pratinjau & pilih area**, lalu gambar batas deteksi langsung di citra. Jika batas resmi tersedia, impor GeoJSON WGS84 sebelum analisis.
+2. **Analisis.** CrownTrace membaca potongan citra pada area yang dipilih, menyatukan kandidat dari jendela yang bertumpang tindih, dan menyajikan jumlah per area. Dashboard menampilkan durasi pemrosesan server.
 3. **Tinjau.** Tambah, geser atau hapus titik pohon. Untuk jalan, gambar garis di peta. Pada GeoTIFF berkoordinat, impor juga batas blok atau jalur GeoJSON WGS84 bila tersedia. Batas blok dipakai menghitung rekap per blok.
 4. **Unduh.** Pilih layer ZIP, Excel, PDF, atau Word. Laporan memuat rekap dan peta bertanda. Paket layer berisi GeoJSON untuk hasil GeoTIFF yang memiliki transformasi koordinat, serta layer piksel untuk foto dan mosaik relatif.
 
@@ -43,8 +49,8 @@ GeoTIFF memerlukan QGIS/GDAL. Untuk inferensi, siapkan checkpoint sesuai [refere
 
 ## Fokus penelitian
 
-**Pertanyaan riset.** Apakah penyatuan prediksi yang mewakili pohon yang sama memperbaiki hitungan per blok pada ortofoto drone?
+**Pertanyaan riset.** Apakah inventaris berbantuan CrownTrace memperpendek waktu untuk menghasilkan rekap pohon dan peta titik yang memenuhi kriteria ketelitian, dibanding digitasi manual di QGIS?
 
-**Evaluasi yang direncanakan.** Bandingkan detektor yang sama dengan dan tanpa penyatuan prediksi, lalu bandingkan dengan satu baseline YOLO. Gunakan area uji terpisah dan pohon yang ditandai manual sebagai acuan. Laporkan galat hitungan per blok, pohon terlewat, dan deteksi ganda. Studi ini memakai citra satu tanggal.
+**Evaluasi yang direncanakan.** Ukur waktu hingga hasil diperiksa dan diekspor pada kedua alur. Cocokkan titik hasil dengan anotasi acuan independen, lalu hitung galat per blok, pohon terlewat, dan deteksi ganda. Uji pengaruh deduplikasi secara terpisah dengan kandidat mentah yang sama.
 
-Riset oleh **Fijar Satria Pinandita Mangkauna**, Teknologi Informasi, Telkom University.
+[Panduan demo dan pembahasan riset](Sistem/docs/DEMO_DAN_RISET.md) berisi contoh data, konfigurasi model, dan poin yang dapat dibahas bersama tim.

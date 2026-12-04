@@ -1,11 +1,14 @@
 """Local, single-user WebGIS with a versioned detector and durable exports."""
 import argparse
+from base64 import b64encode
 from collections import Counter
 import csv
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO, StringIO
+from hmac import compare_digest
 import json
 import math
+import os
 from pathlib import Path
 import re
 import shutil
@@ -29,7 +32,12 @@ from .field_work import FieldWork, StaleFieldwork
 MAX_BYTES = 45 * 1024 * 1024
 WEB = ROOT / "web"
 MEDIA = {"/": ("inventory_home.html", "text/html"), "/analisis": ("inventory.html", "text/html"),
+         "/dashboard": ("inventory.html", "text/html"),
          "/inventory.css": ("inventory.css", "text/css"), "/inventory.js": ("inventory.js", "text/javascript"),
+         "/scope-editor.js": ("scope-editor.js", "text/javascript"),
+         "/crowntrace-ui.js": ("crowntrace-ui.js", "text/javascript"),
+         "/crowntrace-icons.svg": ("crowntrace-icons.svg", "image/svg+xml"),
+         "/crowntrace-mark.svg": ("crowntrace-mark.svg", "image/svg+xml"),
          "/foto-lama": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
          "/survei": ("survey.html", "text/html"), "/survey.js": ("survey.js", "text/javascript"),
          "/survey.css": ("survey.css", "text/css"), "/styles.css": ("styles.css", "text/css"),
@@ -164,7 +172,11 @@ class Service:
                          None, "demo", {})
 
 
-def make_handler(service):
+def make_handler(service, *, access_password=None):
+    expected_auth = (
+        b"Basic " + b64encode(f"crowntrace:{access_password}".encode("utf-8"))
+        if access_password else None
+    )
     surveys = SurveyService(service)
     inspection = InspectionService()
     segmentation = SegmentationLab(service.store)
@@ -173,6 +185,26 @@ def make_handler(service):
     saved_plan = re.compile(r"/api/field-plan/([a-f0-9]{32})(?:/(export|visits|audit_visits|shift|sample))?")
 
     class Handler(BaseHTTPRequestHandler):
+        def parse_request(self):
+            if not super().parse_request():
+                return False
+            if expected_auth is None:
+                return True
+            if not compare_digest(self.headers.get("Authorization", "").encode("latin-1"), expected_auth):
+                self.close_connection = True
+                self.send_response(401)
+                self.send_header("WWW-Authenticate", 'Basic realm="CrownTrace", charset="UTF-8"')
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return False
+            if self.headers.get("Sec-Fetch-Site") in {"cross-site", "same-site"}:
+                if self.command != "GET" or self.headers.get("Sec-Fetch-Mode") != "navigate":
+                    self.send_json(403, {"detail": "Buka CrownTrace langsung dari tautan aplikasi."})
+                    self.close_connection = True
+                    return False
+            return True
+
         def send_bytes(self, status, data, content_type, name=None):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
@@ -203,11 +235,10 @@ def make_handler(service):
             url = urlsplit(self.path)
             path = url.path
             if path == "/" and url.query:
-                from urllib.parse import parse_qs
                 query = parse_qs(url.query)
                 if query.get("mode") == ["temporal"] or "project" in query:
                     self.send_response(302)
-                    self.send_header("Location", ("/segmentasi" if query.get("mode") == ["temporal"] else "/analisis") + "?" + url.query)
+                    self.send_header("Location", ("/segmentasi" if query.get("mode") == ["temporal"] else "/dashboard") + "?" + url.query)
                     self.end_headers()
                     return
             if path=="/api/projects" or path.startswith("/api/projects/"):
@@ -424,8 +455,10 @@ def make_handler(service):
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--hosted", action="store_true", help="Require access credentials and inference artifacts.")
     parser.add_argument("--open-browser", action="store_true", help="Buka WebGIS di browser default.")
-    parser.add_argument("--browser-page", choices=("/", "/analisis", "/rencana-inspeksi"), default="/")
+    parser.add_argument("--browser-page", choices=("/", "/analisis", "/dashboard", "/rencana-inspeksi"), default="/")
     parser.add_argument("--store", type=Path, default=ROOT / "analyses")
     parser.add_argument("--weights", type=Path)
     parser.add_argument("--segment-weights", type=Path, default=SEGMENT_WEIGHTS, help="Bobot mask untuk peta kebun.")
@@ -433,6 +466,11 @@ def main(argv=None):
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--threshold", type=float)
     args = parser.parse_args(argv)
+    password = os.environ.get("CROWNTRACE_ACCESS_PASSWORD") if args.hosted else None
+    if args.hosted and not password:
+        parser.error("CROWNTRACE_ACCESS_PASSWORD is required in hosted mode.")
+    if not args.hosted and args.host not in {"127.0.0.1", "localhost"}:
+        parser.error("A non-loopback bind requires --hosted.")
     if args.threshold is not None and not 0.05 <= args.threshold <= 1:
         parser.error("--threshold harus dalam rentang 0.05 hingga 1.")
     if args.segment_weights != SEGMENT_WEIGHTS and not args.segment_weights.is_file():
@@ -469,10 +507,18 @@ def main(argv=None):
                         review = (candidate, cutoff, review_threshold)
         else:
             detector = YoloDetector(chosen, args.device)
+    if args.hosted:
+        from .lab_segmentation import workspace_profile
+        from .survey import gdal_launcher
+
+        profiles = SegmentationLab(args.store).status()["profiles"]
+        active = workspace_profile(None, "auto", profiles)
+        if not (detector and profiles[active]["ready"] and gdal_launcher()):
+            parser.error("Hosted CrownTrace needs trained detection and segmentation weights and GDAL.")
     handler = make_handler(Service(args.store, detector, args.backend if detector else None, threshold, review,
-                                   args.segment_weights))
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), handler)
-    url = f"http://127.0.0.1:{server.server_port}"
+                                   args.segment_weights), access_password=password)
+    server = ThreadingHTTPServer((args.host, args.port), handler)
+    url = f"http://{args.host}:{server.server_port}"
     print(f"CrownTrace tersedia di {url}", flush=True)
     try:
         if args.open_browser:

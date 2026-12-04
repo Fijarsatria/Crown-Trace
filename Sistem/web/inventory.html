@@ -1,99 +1,237 @@
 <!doctype html>
 <html lang="id">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#153d32">
-  <title>Ruang analisis | CrownTrace</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f2">
+  <title>Dashboard | CrownTrace</title>
+  <link rel="icon" href="/crowntrace-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/inventory.css">
+  <script src="/crowntrace-ui.js"></script>
+  <script src="/scope-editor.js" defer></script>
   <script src="/inventory.js" defer></script>
 </head>
 <body class="studio">
   <a class="skip" href="#main">Lewati ke konten</a>
   <header class="studio-nav">
-    <a class="brand" href="/" aria-label="CrownTrace, beranda"><span class="brand-mark">CT</span> CrownTrace</a>
-    <nav aria-label="Proyek"><button class="button quiet" id="new-project" type="button">Proyek baru</button></nav>
+    <div class="studio-brand"><a class="brand" href="/" aria-label="CrownTrace, beranda"><img src="/crowntrace-mark.svg" width="40" height="40" alt="">Crown<span>Trace</span></a><a class="nav-current" href="/dashboard" aria-current="page">Dashboard</a></div>
+    <nav aria-label="Menu Dashboard">
+      <button class="tool" id="open-help" type="button" aria-haspopup="dialog" aria-label="Tutorial" title="Tutorial"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#help"></use></svg></button>
+      <button class="tool theme-toggle" type="button" aria-label="Mode gelap" aria-pressed="false" title="Mode gelap"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#moon"></use></svg></button>
+      <button class="button quiet" id="open-projects" type="button" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#folder"></use></svg> Proyek tersimpan</button>
+      <button class="button primary" id="new-project" type="button"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#plus"></use></svg> Proyek baru</button>
+    </nav>
   </header>
   <main id="main" class="studio-main">
     <div class="studio-heading">
-      <div><h1 id="project-title">Analisis kebun</h1><p id="project-detail">Unggah citra untuk mulai menghitung pohon.</p></div>
+      <span class="studio-emblem" aria-hidden="true"><svg class="icon"><use href="/crowntrace-icons.svg#layers"></use></svg></span>
+      <div class="studio-intro"><h1 id="project-title">Dashboard</h1><p id="project-detail">Unggah citra untuk membuat inventaris kebun.</p></div>
       <details id="exports" class="export-menu" hidden>
-        <summary class="button primary">Unduh hasil <span aria-hidden="true">⌄</span></summary>
-        <div class="glass menu" id="export-links" aria-label="Format unduhan"></div>
+        <summary class="button primary"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#download"></use></svg> Ekspor laporan <svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#down"></use></svg></summary>
+        <div class="menu" id="export-links" aria-label="Format unduhan"></div>
       </details>
     </div>
-    <p id="message" class="message" role="status" aria-live="polite" hidden></p>
+    <p id="message" class="message" role="status" hidden></p>
+    <p id="completion-status" class="visually-hidden" role="status"></p>
     <div class="studio-grid">
-      <section class="map-card" aria-label="Peta dan pratinjau">
-        <div class="map-top"><div><strong id="map-title">Pratinjau citra</strong><span id="map-caption">Pilih citra di panel unggahan.</span></div>
+      <section class="map-card" id="result-map" aria-label="Peta dan pratinjau">
+        <div class="map-top">
+          <div class="map-heading">
+            <span class="map-emblem"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#map"></use></svg></span>
+            <div><h2 id="map-title">Pratinjau citra</h2><p id="map-caption">Pilih citra di panel unggahan.</p></div>
+          </div>
           <div class="map-navigation">
             <div id="area-navigation" class="area-navigation" hidden aria-label="Berpindah area">
-              <button class="icon-button quiet" type="button" id="previous-area" aria-label="Area sebelumnya">‹</button>
-              <button class="icon-button quiet" type="button" id="next-area" aria-label="Area berikutnya">›</button>
+              <button id="previous-area" class="tool" type="button" aria-label="Area sebelumnya" data-tooltip="Area sebelumnya"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#left"></use></svg></button>
+              <span id="area-position" aria-label="Posisi area"></span>
+              <button id="next-area" class="tool" type="button" aria-label="Area berikutnya" data-tooltip="Area berikutnya"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#right"></use></svg></button>
             </div>
-            <button class="button quiet" id="show-result" type="button" hidden>Kembali ke peta</button>
+            <button class="button quiet" id="show-result" type="button" hidden><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#map"></use></svg> Kembali ke peta</button>
           </div>
         </div>
         <div class="map-frame" id="map-frame">
-          <div class="map-empty" id="map-empty"><img src="/workspace/atlas.webp" alt=""><p id="map-help">Citra yang kamu pilih akan tampil di sini.</p></div>
+          <div class="map-empty" id="map-empty">
+            <img src="/workspace/atlas.webp" alt="">
+            <div class="map-placeholder">
+              <svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#map"></use></svg>
+              <p id="map-help">Citra dan hasil analisis akan tampil di sini.</p>
+              <button id="pick-from-map" class="button" type="button">Pilih citra</button>
+            </div>
+          </div>
           <img class="user-preview" id="user-preview" alt="Pratinjau citra yang dipilih" hidden>
           <div class="map-scroll" id="map-scroll" hidden><canvas id="map" tabindex="0" aria-label="Peta inventaris. Gunakan panah untuk menggerakkan kursor dan Enter untuk memilih atau menandai."></canvas></div>
-          <div class="map-tools glass" id="map-tools" hidden>
-            <label><input id="toggle-points" type="checkbox" checked> Pohon</label>
-            <label id="mask-label"><input id="toggle-crowns" type="checkbox" checked> <span id="mask-name">Tajuk</span></label>
-            <label id="roads-label"><input id="toggle-roads" type="checkbox" checked> Jalur</label>
-            <button class="icon-button" id="zoom-out" type="button" aria-label="Perkecil peta">−</button>
-            <button class="icon-button" id="zoom-fit" type="button">Pas</button>
-            <button class="icon-button" id="zoom-in" type="button" aria-label="Perbesar peta">+</button>
+          <div class="edit-rail" id="edit-rail" role="group" aria-label="Alat edit peta" hidden>
+            <button id="select-mode" class="tool" type="button" aria-label="Pilih pohon · V" data-tooltip="Pilih pohon · V" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#cursor"></use></svg></button>
+            <button id="pan-mode" class="tool" type="button" aria-label="Geser peta · H" data-tooltip="Geser peta · H" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#hand"></use></svg></button>
+            <button id="add-mode" class="tool" type="button" aria-label="Tambah pohon · A" data-tooltip="Tambah pohon · A" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#plus"></use></svg></button>
+            <button id="road-mode" class="tool" type="button" aria-label="Gambar jalur · R" data-tooltip="Gambar jalur · R" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#route"></use></svg></button>
+            <button id="undo" class="tool" type="button" aria-label="Urungkan koreksi" data-tooltip="Urungkan koreksi"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#undo"></use></svg></button>
+          </div>
+          <div class="zoom-rail" id="map-tools" role="group" aria-label="Skala peta" hidden>
+            <button id="zoom-out" class="tool" type="button" aria-label="Perkecil peta" data-tooltip="Perkecil peta"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#minus"></use></svg></button>
+            <span id="zoom-level" title="Zoom terhadap tampilan pas ke layar">100%</span>
+            <button id="zoom-in" class="tool" type="button" aria-label="Perbesar peta" data-tooltip="Perbesar peta"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#plus"></use></svg></button>
+            <button id="zoom-fit" class="tool" type="button" aria-label="Pas ke layar" data-tooltip="Pas ke layar"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#fit"></use></svg></button>
+          </div>
+          <section id="point-inspector" class="point-inspector" aria-label="Detail titik pohon" hidden>
+            <div class="point-head">
+              <div id="point-preview" class="point-preview" hidden><canvas id="point-photo" width="96" height="96" aria-label="Cuplikan citra tajuk"></canvas></div>
+              <div class="point-identity"><h3 id="point-name">Kelapa sawit</h3><p id="point-id"></p></div>
+              <button id="close-point" class="tool" type="button" aria-label="Tutup detail pohon" title="Tutup detail"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#close"></use></svg></button>
+            </div>
+            <dl class="point-facts" id="point-facts"></dl>
+            <div class="point-actions" id="point-actions">
+              <button id="move-mode" class="tool" type="button" aria-label="Geser titik" title="Geser titik" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#move"></use></svg></button>
+              <button id="remove-point" class="tool point-remove" type="button" aria-label="Hapus titik" title="Hapus titik"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#trash"></use></svg></button>
+            </div>
+            <p class="point-hint" id="point-hint" hidden>Pilih posisi baru di peta.</p>
+          </section>
+          <div id="map-loading" class="map-loading" hidden>
+            <div class="loading-card" role="status" aria-live="polite">
+              <div class="scan-motion" aria-hidden="true"><svg class="icon"><use href="/crowntrace-icons.svg#target"></use></svg></div>
+              <strong id="loading-title">Menganalisis citra</strong>
+              <p id="loading-stage"></p>
+              <progress id="loading-progress" aria-label="Citra yang selesai diproses"></progress>
+              <span id="loading-count"></span>
+              <span id="loading-time" class="loading-time" aria-live="off" hidden></span>
+            </div>
           </div>
         </div>
         <div class="map-bottom" id="editor" hidden>
-          <div class="edit-bar" aria-label="Koreksi inventaris">
-            <button id="select-mode" class="button quiet" type="button" aria-pressed="true">Pilih</button>
-            <button id="pan-mode" class="button quiet" type="button" aria-pressed="false">Geser peta</button>
-            <button id="add-mode" class="button quiet" type="button" aria-pressed="false">Tambah pohon</button>
-            <button id="road-mode" class="button quiet" type="button" aria-pressed="false">Gambar jalur</button>
-            <button id="undo" class="button quiet" type="button">Urungkan</button>
-          </div>
+          <div><p id="selection" aria-live="polite">Klik titik pohon untuk meninjau.</p><p id="mask-warning" hidden>Layer tajuk AI menampilkan kontur asli. Hitungan mengikuti marker yang sudah dikoreksi.</p></div>
+          <a class="button quiet" id="jump-to-results" href="#result-overview">Lihat hasil <svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#down"></use></svg></a>
           <div id="road-actions" class="edit-bar" hidden>
             <button id="save-road" class="button primary" type="button" disabled>Simpan jalur</button>
             <button id="cancel-road" class="button quiet" type="button">Batal</button>
           </div>
-          <div id="point-actions" class="edit-bar" hidden>
-            <button id="move-mode" class="button quiet" type="button">Geser titik</button>
-            <button id="remove-point" class="button danger" type="button">Hapus titik</button>
-          </div>
-          <p id="selection" aria-live="polite">Klik titik pohon untuk meninjau.</p>
-          <p id="mask-warning" hidden>Kontur tajuk AI tetap bisa dilihat sebagai pembanding. Marker dan rekap mengikuti koreksi.</p>
         </div>
+        <section id="result-overview" class="result-overview" aria-labelledby="result-title" hidden>
+          <header class="result-head">
+            <div><h2 id="result-title">Hasil analisis</h2><p>Ringkasan inventaris dan kondisi visual tajuk.</p></div>
+            <label for="result-scope">Cakupan grafik <select id="result-scope" disabled></select></label>
+          </header>
+          <div class="result-stats" aria-label="Total proyek">
+            <div class="stat"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#tree"></use></svg><div><span>Catatan pohon proyek</span><strong id="result-total">—</strong></div></div>
+            <div class="stat"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#map"></use></svg><div><span>Area terpetakan</span><strong id="result-areas">—</strong></div></div>
+            <div class="stat"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#photo"></use></svg><div><span>Citra berhasil</span><strong id="result-images">—</strong></div></div>
+            <div class="stat"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#clock"></use></svg><div><span>Durasi analisis terakhir</span><strong id="result-time">Belum tercatat</strong></div></div>
+          </div>
+          <p class="result-time-note">Durasi server mencakup analisis citra dan pembuatan peta. Waktu unggah, antrean, dan pemeriksaan petugas dihitung terpisah.</p>
+          <p id="chart-status" class="chart-status" role="status">Memuat rincian inventaris…</p>
+          <div id="result-charts" class="result-charts" hidden>
+            <section class="chart-card" aria-labelledby="classes-title">
+              <h3 id="classes-title">Label visual model</h3>
+              <p id="class-description" class="chart-caption"></p>
+              <div class="class-chart">
+                <div id="class-ring" class="class-ring" aria-hidden="true"><span id="ring-fade"></span><div><strong id="ring-number"></strong><small id="ring-label"></small></div></div>
+                <div id="class-legend" class="class-legend" role="group" aria-label="Sorot kelas pohon pada peta"></div>
+              </div>
+              <div class="chart-foot"><p id="chart-coverage"></p><button class="button quiet" id="chart-view-map" type="button"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#map"></use></svg> Lihat di peta</button></div>
+            </section>
+            <section class="chart-card" aria-labelledby="areas-title">
+              <h3 id="areas-title">Pohon per area</h3>
+              <p class="chart-caption">Panjang batang dibandingkan dengan area terbanyak. Pilih area untuk melihat rinciannya.</p>
+              <div id="area-chart" class="area-chart" role="group" aria-label="Perbandingan jumlah catatan per area"></div>
+              <p id="chart-area-note" class="chart-caption" hidden>Area yang terpisah bisa mencatat pohon yang sama.</p>
+            </section>
+          </div>
+        </section>
       </section>
-      <aside class="studio-side" aria-label="Unggahan dan inventaris">
-        <section class="panel">
-          <div class="panel-title"><h2>Citra proyek</h2><label class="button quiet file-picker" for="files"><span aria-hidden="true">+</span><span id="picker-label">Pilih citra</span></label>
+      <aside class="studio-side" aria-label="Citra, layer dan inventaris">
+        <section class="panel upload-panel" id="upload-panel">
+          <div class="panel-title"><h2><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#photo"></use></svg> Citra proyek</h2></div>
+          <div id="drop" class="drop">
+            <label class="file-picker" for="files"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#upload"></use></svg> <span id="picker-label">Pilih citra</span></label>
             <input type="file" id="files" accept=".jpg,.jpeg,.png,.avif,.tif,.tiff" multiple class="visually-hidden">
+            <p>atau seret JPG, PNG, AVIF, dan GeoTIFF</p>
           </div>
-          <div class="drop" id="drop"><p>Seret JPG, PNG, AVIF, atau GeoTIFF ke sini.</p></div>
-          <label id="name-row">Nama proyek <input id="name" type="text" maxlength="80" placeholder="Opsional"></label>
+          <label id="name-row">Nama proyek <input id="name" type="text" maxlength="80" placeholder="Misalnya Kebun Blok A"></label>
           <div id="pending-list" class="pending-list"></div>
-          <button id="run" class="button primary full" type="button" disabled>Hitung pohon</button>
-          <button id="example" class="button quiet full" type="button" hidden>Coba citra contoh</button>
-          <div id="job" class="job" hidden><progress id="job-progress" max="1" value="0" aria-label="Progres analisis"></progress><p id="job-status" role="status"></p>
-            <button id="retry" class="button quiet" type="button" hidden>Coba ulang</button><button id="discard" class="button quiet" type="button" hidden>Lepas berkas belum terunggah</button>
+          <div id="survey-scope" class="survey-scope" hidden>
+            <h3>Area deteksi</h3>
+            <p>Gambar batas langsung di pratinjau atau impor GeoJSON WGS84. Gunakan GeoTIFF RGB 8-bit berkoordinat hingga 12 GiB.</p>
+            <label class="survey-picker">Pilih batas blok <input type="file" id="survey-layer" accept=".geojson,.json"></label>
+            <p id="survey-layer-name" role="status">Pilihan area tersedia setelah pratinjau dimuat.</p>
+            <fieldset id="survey-selection" hidden><legend>Blok yang diproses</legend><div id="survey-options"></div>
+              <button id="clear-survey-layer" class="button quiet" type="button">Lepas batas blok</button>
+            </fieldset>
           </div>
-          <details id="file-history" hidden><summary>Berkas dan hitungan per citra</summary><ul id="uploaded"></ul></details>
+          <button id="run" class="button primary full" type="button" disabled aria-busy="true">Menyiapkan Dashboard…</button>
+          <button id="example" class="button quiet full" type="button" hidden>Coba citra contoh</button>
+          <button id="orthomosaic-example" class="button quiet full" type="button" hidden>Coba ortomosaik dan batas blok</button>
+          <div id="job" class="job" hidden>
+            <progress id="job-progress" max="1" value="0" aria-label="Progres analisis"></progress>
+            <p id="job-status" role="status"></p>
+            <button id="retry" class="button quiet" type="button" hidden>Coba ulang</button>
+            <button id="discard" class="button quiet" type="button" hidden>Lepas berkas belum terunggah</button>
+          </div>
+          <details id="file-history" hidden><summary>Hitungan per citra <svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#down"></use></svg></summary><ul id="uploaded"></ul></details>
+        </section>
+        <section class="panel" id="layer-panel" hidden>
+          <div class="panel-title"><h2><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#layers"></use></svg> Lapisan peta</h2></div>
+          <div class="layer-switches">
+            <label><span class="layer-dot point"></span> Titik pohon <input id="toggle-points" type="checkbox" role="switch" checked></label>
+            <label id="mask-label"><span class="layer-dot crown"></span><span id="mask-name">Tajuk</span><input id="toggle-crowns" type="checkbox" role="switch" checked></label>
+            <label id="blocks-label"><span class="layer-dot block"></span> Batas blok <input id="toggle-blocks" type="checkbox" role="switch" checked></label>
+            <label id="roads-label"><span class="layer-dot road"></span> Jalur <input id="toggle-roads" type="checkbox" role="switch" checked></label>
+          </div>
         </section>
         <section class="panel" id="area-panel" hidden>
-          <div class="panel-title inventory-title"><h2>Inventaris</h2><strong id="count" aria-live="polite">0</strong></div>
+          <div class="panel-title"><h2><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#tree"></use></svg> Inventaris</h2></div>
+          <div class="area-kpi"><span>Pohon di area terpilih</span><strong id="count">—</strong></div>
           <p id="area-note"></p>
-          <label>Pilih area <select id="areas"></select></label>
+          <div id="survey-info" class="survey-scope" hidden>
+            <h3>Ortomosaik sumber</h3>
+            <dl class="totals" id="survey-facts"></dl>
+            <p id="survey-map-note"></p>
+            <dl class="totals" id="survey-coverage"></dl>
+          </div>
+          <div class="area-list" id="areas" role="group" aria-label="Area inventaris"></div>
           <dl class="totals" id="block-counts"></dl>
-          <details id="gis-settings" hidden><summary>Impor batas blok atau jalan</summary>
-            <label>Layer jenis <select id="layer-kind"><option value="import_blocks">Batas blok</option><option value="import_roads">Jalur kebun</option></select></label>
+          <details id="gis-settings" hidden><summary>Impor batas blok atau jalan <svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#down"></use></svg></summary>
+            <label>Jenis layer <select id="layer-kind"><option value="import_blocks">Batas blok</option><option value="import_roads">Jalur kebun</option></select></label>
             <label>GeoJSON WGS84 <input type="file" id="gis-file" accept=".geojson,.json"></label>
           </details>
         </section>
-        <section class="panel history" id="history" hidden><label>Buka proyek tersimpan <select id="projects"><option value="">Pilih proyek</option></select></label></section>
       </aside>
     </div>
   </main>
+  <dialog id="scope-dialog" aria-labelledby="scope-title">
+    <div class="dialog-top">
+      <div><h2 id="scope-title">Pilih area deteksi</h2><p>Letakkan titik di sepanjang batas kebun, lalu tutup area. Kamu bisa menggambar beberapa area terpisah.</p></div>
+      <button id="scope-close" class="tool" type="button" aria-label="Tutup pemilihan area"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#close"></use></svg></button>
+    </div>
+    <div class="scope-toolbar" role="group" aria-label="Alat peta area deteksi">
+      <button id="scope-pan" class="button quiet" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#hand"></use></svg> Geser peta</button>
+      <button id="scope-out" class="tool" type="button" aria-label="Perkecil pratinjau"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#minus"></use></svg></button>
+      <button id="scope-in" class="tool" type="button" aria-label="Perbesar pratinjau"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#plus"></use></svg></button>
+      <button id="scope-fit" class="tool" type="button" aria-label="Tampilkan seluruh citra"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#fit"></use></svg></button>
+      <button id="scope-undo" class="button quiet" type="button">Urungkan</button>
+      <button id="scope-finish" class="button quiet" type="button">Tutup area</button>
+    </div>
+    <div id="scope-viewport">
+      <canvas id="scope-map" tabindex="0" aria-label="Pratinjau ortomosaik. Klik atau ketuk untuk menandai batas. Gunakan tombol panah dan Enter jika memakai keyboard."></canvas>
+    </div>
+    <p id="scope-status" role="status"></p>
+    <p id="scope-error" role="alert" hidden></p>
+    <div class="scope-footer">
+      <button id="scope-full" class="button quiet" type="button">Analisis seluruh citra</button>
+      <button id="scope-start" class="button primary" type="button">Analisis area pilihan</button>
+    </div>
+  </dialog>
+  <dialog id="project-dialog" aria-labelledby="project-dialog-title">
+    <div class="dialog-top"><div><h2 id="project-dialog-title">Proyek tersimpan</h2><p>Buka peta dan inventaris dari analisis sebelumnya.</p></div><button id="close-projects" class="tool" type="button" aria-label="Tutup daftar proyek" data-tooltip="Tutup daftar proyek"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#close"></use></svg></button></div>
+    <label class="search-box"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#search"></use></svg><input id="project-search" type="search" aria-label="Cari proyek" placeholder="Cari nama proyek"></label>
+    <div id="projects" class="project-list" aria-label="Daftar proyek"></div>
+  </dialog>
+  <dialog id="help-dialog" aria-labelledby="help-title">
+    <div class="dialog-top"><div><h2 id="help-title">Tutorial Dashboard</h2><p>Dari unggah citra sampai mengunduh laporan.</p></div><button id="close-help" class="tool" type="button" aria-label="Tutup tutorial" data-tooltip="Tutup tutorial"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#close"></use></svg></button></div>
+    <ol class="tutorial">
+      <li><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#upload"></use></svg><div><strong>Unggah &amp; proses</strong><p>Untuk satu ortomosaik GeoTIFF, buka <b>Pratinjau &amp; pilih area</b> dan gambar batas kebun. Untuk foto biasa, tekan <b>Hitung pohon</b>.</p></div></li>
+      <li><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#cursor"></use></svg><div><strong>Tinjau &amp; koreksi</strong><p>Pakai alat di kiri peta. Tekan <kbd>V</kbd> untuk memilih, <kbd>H</kbd> untuk menggeser, <kbd>A</kbd> untuk menambah, atau <kbd>R</kbd> untuk jalur saat fokus di peta.</p></div></li>
+      <li><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#layers"></use></svg><div><strong>Bandingkan layer</strong><p>Tampilkan titik, tajuk, atau jalur dari panel kanan. Pilih area lain di daftar inventaris.</p></div></li>
+      <li><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#download"></use></svg><div><strong>Ekspor hasil</strong><p>Unduh PDF, Word, Excel, atau ZIP melalui <b>Ekspor laporan</b>.</p></div></li>
+    </ol>
+  </dialog>
 </body>
 </html>

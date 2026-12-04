@@ -83,6 +83,9 @@ def spreadsheet(out, project, areas, metadata):
             markers.append([area.area["name"], point["id"], point["block"], point["source"], point.get("score"), x, y, lon, lat])
     for sheet, heading in ((summary, 4), (markers, 1)):
         sheet.freeze_panes = f"A{heading + 1}"
+        sheet.print_title_rows = f"1:{heading}"
+        sheet.oddHeader.left.text = "CrownTrace | Inventaris kelapa sawit"
+        sheet.oddFooter.right.text = "Halaman &P"
         sheet.auto_filter.ref = f"A{heading}:{get_column_letter(sheet.max_column)}{sheet.max_row}"
         for column in range(1, sheet.max_column + 1):
             sheet.column_dimensions[get_column_letter(column)].width = 26 if column < 5 else 20
@@ -98,63 +101,183 @@ def spreadsheet(out, project, areas, metadata):
     work.save(out)
 
 
+def overview(project, areas):
+    return (
+        ("Catatan pohon", sum(len(view["points"]) for _, view in areas)),
+        ("Area terpetakan", len(areas)),
+        ("Citra diproses", sum(item["status"] == "done" for item in project["files"])),
+    )
+
+
+def number(value):
+    return f"{value:,}".replace(",", ".")
+
+
 def pdf(out, project, areas, metadata):
     from reportlab.lib import colors
-    from reportlab.lib.styles import getSampleStyleSheet
-    from reportlab.platypus import Image as PDFImage, LongTable, Paragraph, SimpleDocTemplate, Spacer, TableStyle, PageBreak
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.platypus import Image as PDFImage, LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle, PageBreak
 
-    styles = getSampleStyleSheet()
-    styles["Title"].textColor = colors.HexColor("#" + GREEN)
-    p = lambda value, style="BodyText": Paragraph(escape(str(value)), styles[style])
-    content = [p("Laporan inventaris kelapa sawit", "Title"), p(project["name"], "Heading2"),
-               p(metadata), p(NOTE), Spacer(1, 16)]
-    table = LongTable([[p(label) for label in HEADERS]] +
-                      [[p("–" if item is None else item) for item in row] for row in rows(areas)],
-                      colWidths=(65, 92, 82, 82, 110), repeatRows=1)
-    table.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#AFD6C5")),
-                               ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#" + MINT)]),
-                               ("VALIGN", (0, 0), (-1, -1), "TOP")]))
-    content.append(table)
-    for area, view in areas:
+    green = colors.HexColor("#" + GREEN)
+    mint = colors.HexColor("#" + MINT)
+    ink = colors.HexColor("#18352C")
+    muted = colors.HexColor("#4D665B")
+    rule = colors.HexColor("#D4E2D7")
+    margin = 46
+    width = A4[0] - 2 * margin
+    styles = {
+        "title": ParagraphStyle("Title", fontName="Helvetica-Bold", fontSize=29, leading=32, textColor=green, spaceAfter=10),
+        "section": ParagraphStyle("Section", fontName="Helvetica-Bold", fontSize=18, leading=22, textColor=green, spaceAfter=9, keepWithNext=True),
+        "body": ParagraphStyle("Body", fontSize=10, leading=15, textColor=ink, spaceAfter=7),
+        "caption": ParagraphStyle("Caption", fontSize=9, leading=13, textColor=muted, spaceAfter=6),
+        "table": ParagraphStyle("Table body", fontSize=9, leading=12, textColor=ink),
+        "heading": ParagraphStyle("Table heading", fontName="Helvetica-Bold", fontSize=9, leading=12, textColor=colors.white),
+        "metric": ParagraphStyle("Metric number", fontName="Helvetica-Bold", fontSize=22, leading=26, textColor=green),
+    }
+
+    def p(value, style="body"):
+        return Paragraph(escape(str(value)), styles[style])
+
+    def page_frame(canvas, doc):
+        page_width, page_height = doc.pagesize
+        canvas.setFillColor(green)
+        canvas.rect(0, page_height - 66, page_width, 66, fill=1, stroke=0)
+        canvas.setFillColor(colors.HexColor("#DFF3AC"))
+        canvas.roundRect(margin, page_height - 46, 25, 25, 7, fill=1, stroke=0)
+        canvas.setStrokeColor(green)
+        canvas.setLineWidth(1.3)
+        x, y = margin + 12.5, page_height - 34
+        canvas.line(x, y - 7, x, y + 3)
+        canvas.bezier(x - 7, y, x - 5, y + 5, x - 2, y + 5, x, y + 3)
+        canvas.bezier(x, y + 3, x + 2, y + 5, x + 5, y + 5, x + 7, y)
+        canvas.setFillColor(colors.white)
+        canvas.setFont("Helvetica-Bold", 14)
+        canvas.drawString(margin + 33, page_height - 37, "CrownTrace")
+        canvas.setFillColor(mint)
+        canvas.setFont("Helvetica", 9)
+        canvas.drawRightString(page_width - margin, page_height - 36, "INVENTARIS KELAPA SAWIT")
+        canvas.setStrokeColor(rule)
+        canvas.line(margin, 46, page_width - margin, 46)
+        canvas.setFillColor(muted)
+        canvas.setFont("Helvetica", 9)
+        canvas.drawString(margin, 32, "CrownTrace / WebGIS inventaris")
+        canvas.drawRightString(page_width - margin, 32, f"Halaman {doc.page}")
+
+    metrics = Table([[[p(number(value), "metric"), p(label, "caption")] for label, value in overview(project, areas)]],
+                    colWidths=[width / 3] * 3)
+    metrics.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (0, 0), colors.HexColor("#FFF0D7")),
+        ("BACKGROUND", (1, 0), (1, 0), colors.HexColor("#E4EFFB")),
+        ("BACKGROUND", (2, 0), (2, 0), colors.HexColor("#ECE8F8")),
+        ("INNERGRID", (0, 0), (-1, -1), 2, colors.white),
+        ("LEFTPADDING", (0, 0), (-1, -1), 14), ("TOPPADDING", (0, 0), (-1, -1), 12),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
+    ]))
+    table = LongTable([[p(label, "heading") for label in HEADERS]] +
+                      [[p("—" if item is None else number(item) if isinstance(item, int) else item, "table")
+                        for item in row] for row in rows(areas)],
+                      colWidths=[width * fraction for fraction in (.19, .22, .19, .18, .22)], repeatRows=1)
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), green),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, mint]),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 9),
+        ("TOPPADDING", (0, 0), (-1, -1), 7), ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+    ]))
+    content = [p("Laporan inventaris", "title"), p(project["name"], "section"), p(metadata, "caption"),
+               Spacer(1, 8), metrics, Spacer(1, 13), p(NOTE, "caption"), Spacer(1, 8),
+               p("Rekap area dan blok", "section"), table]
+    for index, (area, view) in enumerate(areas, 1):
         picture = preview(area, view)
-        ratio = min(440 / picture.width, 450 / picture.height)
+        ratio = min(width / picture.width, 435 / picture.height)
         buf = BytesIO()
-        picture.save(buf, "JPEG", quality=84)
+        picture.save(buf, "JPEG", quality=86)
         buf.seek(0)
-        content.extend([PageBreak(), p(area.area["name"], "Heading1"), p(", ".join(area.area.get("source_files", []))),
-                        p(f'{len(view["points"])} pohon | Kuning: model | Hijau: koreksi | Biru: jalur'), Spacer(1, 16),
-                        PDFImage(buf, width=picture.width * ratio, height=picture.height * ratio)])
-    SimpleDocTemplate(out, title="CrownTrace - Laporan inventaris", author="CrownTrace").build(content)
+        mode = "Peta berkoordinat" if area.geo else "Peta relatif / piksel"
+        content.extend([
+            PageBreak(), p(f"Peta area {index} dari {len(areas)}", "caption"),
+            p(area.area["name"], "section"), p(f'{number(len(view["points"]))} pohon tercatat · {mode}'),
+            p("Kuning: deteksi model   •   Hijau: koreksi manual   •   Biru: jalur", "caption"),
+            Spacer(1, 9), PDFImage(buf, width=picture.width * ratio, height=picture.height * ratio),
+            Spacer(1, 9), p("Citra sumber"),
+            p(", ".join(area.area.get("source_files", [])) or "—", "caption"),
+        ])
+    doc = SimpleDocTemplate(out, pagesize=A4, leftMargin=margin - 6, rightMargin=margin - 6,
+                            topMargin=88, bottomMargin=60, title="CrownTrace - Laporan inventaris", author="CrownTrace")
+    doc.build(content, onFirstPage=page_frame, onLaterPages=page_frame)
 
 
 def document(out, project, areas, metadata):
     from docx import Document
-    from docx.shared import Inches, RGBColor
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.shared import Inches, Pt, RGBColor
 
     word = Document()
-    word.styles["Title"].font.color.rgb = RGBColor.from_string(GREEN)
+    section = word.sections[0]
+    section.left_margin = section.right_margin = Inches(.77)
+    section.top_margin = section.bottom_margin = Inches(.83)
+    word.styles["Normal"].font.name = "Calibri"
+    word.styles["Normal"].font.size = Pt(11)
+    for name in ("Title", "Heading 1", "Heading 2"):
+        word.styles[name].font.color.rgb = RGBColor.from_string(GREEN)
     word.core_properties.title = "CrownTrace | Laporan inventaris"
-    word.add_heading("Laporan inventaris kelapa sawit", 0)
+
+    def decorate(text, color=GREEN, size=10):
+        text.font.color.rgb = RGBColor.from_string(color)
+        text.font.size = Pt(size)
+        return text
+
+    def fill(cell, color):
+        shading = OxmlElement("w:shd")
+        shading.set(qn("w:fill"), color)
+        cell._tc.get_or_add_tcPr().append(shading)
+
+    header = section.header.paragraphs[0]
+    header.style = "Header"
+    decorate(header.add_run("CrownTrace"), size=15).bold = True
+    decorate(header.add_run("   /   INVENTARIS KELAPA SAWIT"), "4D665B")
+    footer = section.footer.paragraphs[0]
+    footer.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    decorate(footer.add_run("CrownTrace  /  Halaman "), "4D665B")
+    page_field = OxmlElement("w:fldSimple")
+    page_field.set(qn("w:instr"), "PAGE")
+    footer._p.append(page_field)
+
+    word.add_heading("Laporan inventaris", 0)
     word.add_heading(project["name"], 1)
     word.add_paragraph(metadata)
+    metrics = word.add_paragraph()
+    colors = ("83511C", "244F78", "594B83")
+    for index, ((label, value), color) in enumerate(zip(overview(project, areas), colors)):
+        if index:
+            metrics.add_run("   ·   ")
+        decorate(metrics.add_run(f"{number(value)} {label.lower()}"), color, 11).bold = True
     word.add_paragraph(NOTE)
+    word.add_heading("Rekap area dan blok", 2)
     table = word.add_table(rows=1, cols=len(HEADERS))
     table.style = "Light Shading Accent 3"
+    table.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:tblHeader"))
     for cell, label in zip(table.rows[0].cells, HEADERS):
-        cell.text = label
+        fill(cell, GREEN)
+        decorate(cell.paragraphs[0].add_run(label), "FFFFFF").bold = True
     for values in rows(areas):
         for cell, value in zip(table.add_row().cells, values):
-            cell.text = "–" if value is None else str(value)
-    for area, view in areas:
+            cell.text = "—" if value is None else str(value)
+    for index, (area, view) in enumerate(areas, 1):
         word.add_page_break()
+        word.add_paragraph(f"Peta area {index} dari {len(areas)}")
         word.add_heading(area.area["name"], 1)
-        word.add_paragraph(", ".join(area.area.get("source_files", [])))
-        word.add_paragraph(f'{len(view["points"])} pohon | Kuning: model | Hijau: koreksi | Biru: jalur')
+        word.add_paragraph(f'{number(len(view["points"]))} pohon tercatat')
+        word.add_paragraph("Kuning: deteksi model • Hijau: koreksi manual • Biru: jalur")
         image = preview(area, view)
         buf = BytesIO()
         image.save(buf, "JPEG", quality=84)
         buf.seek(0)
-        word.add_picture(buf, width=Inches(min(6, 6 * image.width / image.height)))
+        word.add_picture(buf, width=Inches(min(6, 5.8 * image.width / image.height)))
+        word.add_heading("Citra sumber", 2)
+        word.add_paragraph(", ".join(area.area.get("source_files", [])) or "—")
     word.save(out)
 
 

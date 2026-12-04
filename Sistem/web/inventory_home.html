@@ -1,41 +1,98 @@
 <!doctype html>
 <html lang="id">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#153d32">
-  <title>CrownTrace | Inventaris sawit</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f2">
+  <title>Inventaris sawit | CrownTrace</title>
+  <link rel="icon" href="/crowntrace-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/inventory.css">
+  <script src="/crowntrace-ui.js"></script>
 </head>
 <body class="home">
   <a class="skip" href="#main">Lewati ke konten</a>
-  <header class="home-nav glass">
-    <a class="brand" href="/" aria-label="CrownTrace, beranda"><span class="brand-mark">CT</span> CrownTrace</a>
-    <nav aria-label="Navigasi"><a href="#alur" class="nav-link">Cara kerja</a><a class="button primary" href="/analisis">Buka analisis <span aria-hidden="true">↗</span></a></nav>
+  <header class="home-nav wrap">
+    <a class="brand" href="/" aria-label="CrownTrace, beranda"><img src="/crowntrace-mark.svg" width="40" height="40" alt="">Crown<span>Trace</span></a>
+    <nav aria-label="Navigasi utama">
+      <a href="#alur">Cara kerja</a>
+      <a href="#hasil">Hasil &amp; layer</a>
+      <a href="#panduan">Panduan citra</a>
+    </nav>
+    <div class="home-nav-actions">
+      <button class="tool theme-toggle" type="button" aria-label="Mode gelap" aria-pressed="false" title="Mode gelap"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#moon"></use></svg></button>
+      <a class="button primary" href="/dashboard">Dashboard <svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#arrow"></use></svg></a>
+    </div>
   </header>
   <main id="main">
-    <section class="hero" aria-labelledby="headline">
-      <img class="hero-photo" src="/workspace/atlas.webp" alt="" fetchpriority="high">
-      <div class="hero-content">
-        <p class="hero-label">Inventaris sawit dari citra drone</p>
-        <h1 id="headline">Hitung pohon.<br>Petakan kebun.</h1>
-        <p>Unggah satu atau beberapa citra, periksa letak tajuk di peta, lalu unduh rekap inventaris yang bisa kamu koreksi.</p>
-        <a class="button accent" href="/analisis">Mulai analisis <span aria-hidden="true">↗</span></a>
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow">WebGIS inventaris kelapa sawit</p>
+        <h1 id="hero-title">Petakan kebun<br><em>dari udara.</em></h1>
+        <p class="hero-lead">Hitung pohon dari foto drone. Periksa tajuk di peta, koreksi titik pohon, dan unduh rekap per area.</p>
+        <div class="hero-actions">
+          <a class="button primary" href="/dashboard">Buka Dashboard <svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#arrow"></use></svg></a>
+          <a class="button quiet" href="#alur"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#down"></use></svg> Lihat cara kerja</a>
+        </div>
+        <p class="hero-formats"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#photo"></use></svg> JPG, PNG, AVIF, dan GeoTIFF</p>
       </div>
-      <figure class="hero-map glass">
-        <img src="/workspace/atlas.webp" alt="Contoh citra kebun sawit dari udara" width="940" height="760">
-        <img class="sample-mask" src="/workspace/atlas-crowns.png" alt="Layer contoh segmentasi tajuk" width="940" height="760">
-        <figcaption><span class="dot"></span> Contoh layer tajuk</figcaption>
+      <figure class="hero-figure">
+        <div class="hero-map" id="hero-map" data-view="compare">
+          <img class="base-photo" src="/workspace/atlas.webp" alt="Pratinjau citra kebun kelapa sawit dari udara" fetchpriority="high">
+          <img class="sample-mask" src="/workspace/atlas-crowns.png" alt="">
+          <div class="hero-divider" aria-hidden="true"></div>
+          <span class="sample-label"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#map"></use></svg> Pratinjau analisis tajuk</span>
+          <div class="hero-switch" role="group" aria-label="Tampilan contoh peta">
+            <button type="button" data-hero-view="photo" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#photo"></use></svg> Citra asli</button>
+            <button type="button" data-hero-view="crowns" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#layers"></use></svg> Tajuk AI</button>
+          </div>
+        </div>
+        <figcaption class="hero-compare">
+          <label for="hero-reveal">Bandingkan citra &amp; tajuk</label>
+          <input id="hero-reveal" type="range" min="0" max="100" value="68" aria-valuetext="68% lapisan tajuk terlihat">
+        </figcaption>
       </figure>
     </section>
-    <section class="home-flow" id="alur" aria-labelledby="flow-title">
-      <h2 id="flow-title">Dari citra ke inventaris</h2>
-      <div class="flow-grid">
-        <article><h3>Unggah foto</h3><p>Mulai dari satu citra. Tambah foto lain kapan saja di proyek yang sama.</p></article>
-        <article><h3>Periksa hasil peta</h3><p>Lihat titik dan batas tajuk, koreksi hitungan, serta gambar jalur kebun yang terlihat.</p></article>
-        <article><h3>Unduh laporan</h3><p>Simpan layer peta, rekap Excel, atau laporan siap dibagikan dalam PDF dan Word.</p></article>
+    <section class="flow-band" id="alur" aria-labelledby="flow-title">
+      <div class="home-flow wrap">
+        <div class="section-head" data-reveal><h2 id="flow-title">Dari citra ke inventaris</h2><p>Mulai dari satu foto atau satu rangkaian penerbangan.</p></div>
+        <ol class="flow-steps" role="list" aria-label="Alur inventaris">
+          <li data-reveal><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#upload"></use></svg><div><h3>Unggah citra</h3><p>Pilih beberapa berkas sekaligus. Tambahkan citra berikutnya ke proyek yang sama.</p></div></li>
+          <li data-reveal><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#layers"></use></svg><div><h3>Tinjau peta tajuk</h3><p>Bandingkan titik dan kontur tajuk. Geser, tambah, atau hapus titik di peta.</p></div></li>
+          <li data-reveal><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#file"></use></svg><div><h3>Unduh rekap</h3><p>Bawa peta dan hitungan terkoreksi ke PDF, Word, Excel, atau paket layer GIS.</p></div></li>
+        </ol>
+      </div>
+    </section>
+    <section class="home-outcomes wrap" id="hasil" data-reveal>
+      <div class="outcome-image"><img src="/field-preview.webp" alt="Peta contoh hasil pemetaan perkebunan sawit" loading="lazy" width="720" height="480"></div>
+      <div class="outcome-copy">
+        <h2>Satu ruang kerja untuk membaca hasil.</h2>
+        <dl><div><dt>Peta &amp; mosaik</dt><dd>Foto yang cocok membentuk mosaik relatif. Lokasi yang terpisah tampil sebagai area sendiri.</dd></div>
+        <div><dt>Grafik inventaris</dt><dd>Bandingkan jumlah pohon per area dan sorot label visual yang tersedia pada hasil model.</dd></div>
+        <div><dt>Koordinat &amp; layer</dt><dd>Tinjau layer geografis pada GeoTIFF dan posisi piksel pada foto biasa.</dd></div></dl>
+        <a class="button primary" href="/dashboard">Mulai proyek <svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#arrow"></use></svg></a>
+      </div>
+    </section>
+    <section class="home-guide wrap" id="panduan" aria-labelledby="guide-title">
+      <div class="section-head" data-reveal>
+        <h2 id="guide-title">Sebelum unggah citra</h2>
+        <p>Pilih berkas sesuai hasil peta yang kamu butuhkan.</p>
+      </div>
+      <div class="guide-list" data-reveal>
+        <details>
+          <summary>Kalau foto kebunnya saling tumpang tindih? <svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#down"></use></svg></summary>
+          <p>Unggah sekaligus. Jika bagian yang bertumpang tindih berhasil dicocokkan, Crown-Trace menyusun mosaik relatif dan merekonsiliasi deteksi pohon pada area yang tersambung.</p>
+        </details>
+        <details>
+          <summary>Kalau foto berasal dari lokasi berbeda? <svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#down"></use></svg></summary>
+          <p>Masukkan ke proyek yang sama dan buka hasilnya per area. Jumlah catatan dari area yang terpisah perlu ditinjau sebelum dipakai sebagai sensus pohon unik.</p>
+        </details>
+        <details>
+          <summary>Kapan saya perlu GeoTIFF? <svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#down"></use></svg></summary>
+          <p>Gunakan GeoTIFF yang memiliki georeferensi jika kamu ingin mengaitkan hasil dengan koordinat geografis atau mengimpor batas blok. JPG, PNG, dan AVIF bisa dipakai untuk inventaris berbasis citra.</p>
+        </details>
       </div>
     </section>
   </main>
-  <footer class="home-footer"><a class="brand" href="/">CrownTrace</a><span>Riset inventaris perkebunan sawit</span></footer>
+  <footer class="home-footer wrap"><a class="brand" href="/" aria-label="CrownTrace, beranda"><img src="/crowntrace-mark.svg" width="40" height="40" alt="">Crown<span>Trace</span></a><span>WebGIS riset inventaris perkebunan sawit</span><a href="/dashboard?panduan=1"><svg class="icon" aria-hidden="true"><use href="/crowntrace-icons.svg#help"></use></svg> Tutorial Dashboard</a></footer>
 </body>
 </html>

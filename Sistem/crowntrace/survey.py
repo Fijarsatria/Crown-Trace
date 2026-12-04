@@ -132,7 +132,11 @@ def candidates(raster, detector, threshold, windows, progress, tile_size=1024):
     objects = []
     tile_metadata = []
     for index, (tile, core, rect) in enumerate(windows):
-        pixels = arrays(raster.window(rect, core=core, tile=tile), rect)
+        raw = raster.window(rect, core=core, tile=tile)
+        if not raw:
+            progress(index + 1, len(windows))
+            continue
+        pixels = arrays(raw, rect)
         dx, dy, right, bottom = rect
         left, top, end_x, end_y = core
         coverage = pixels[top - dy:end_y - dy, left - dx:end_x - dx, 3]
@@ -222,13 +226,25 @@ def export_csv(path, rows):
             writer.writerow(safe)
 
 
+def validate_blocks(blocks):
+    if blocks is not None and (not isinstance(blocks, dict) or blocks.get("type") != "FeatureCollection" or
+                               not isinstance(blocks.get("features"), list) or
+                               not 1 <= len(blocks["features"]) <= 500 or blocks.get("crs") or
+                               any(not isinstance(item, dict) or item.get("type") != "Feature" or
+                                   not isinstance(item.get("geometry"), dict) or
+                                   item["geometry"].get("type") not in {"Polygon", "MultiPolygon"} or
+                                   (item.get("properties") is not None and not isinstance(item["properties"], dict))
+                                   for item in blocks["features"])):
+        raise ValueError("Gunakan GeoJSON FeatureCollection batas blok dalam WGS84.")
+
+
 def run_survey(input_path, output, detector, segmenter=None, blocks=None, tile_size=1024, overlap=0.2,
-               threshold=0.40, progress=None):
+               threshold=0.40, progress=None, *, restrict_to_blocks=False):
     if not 256 <= tile_size <= 1536 or not 0 <= overlap <= 0.5 or not 0 < threshold <= 1:
         raise ValueError("Ukuran potongan, overlap, atau ambang berada di luar rentang.")
-    if blocks is not None and (not isinstance(blocks, dict) or blocks.get("type") != "FeatureCollection" or
-                               not isinstance(blocks.get("features"), list) or blocks.get("crs")):
-        raise ValueError("Gunakan GeoJSON FeatureCollection batas blok dalam WGS84.")
+    validate_blocks(blocks)
+    if restrict_to_blocks and blocks is None:
+        raise ValueError("Pilih batas blok sebelum membatasi analisis.")
     notify = progress or (lambda *args: None)
     if output.exists():
         raise FileExistsError(f"Hasil sudah ada: {output.name}")
@@ -238,7 +254,8 @@ def run_survey(input_path, output, detector, segmenter=None, blocks=None, tile_s
         folder = Path(working) / "result"
         folder.mkdir()
         width, height = raster.info["width"], raster.info["height"]
-        raster.request({"method": "blocks", "features": blocks["features"] if blocks is not None else None})
+        raster.request({"method": "blocks", "features": blocks["features"] if blocks is not None else None,
+                        "restrict": restrict_to_blocks})
         windows = list(grid(width, height, tile_size, overlap))
         (folder / "preview.png").write_bytes(raster.window((0, 0, width, height), limit=1152))
         proposed, metadata = candidates(raster, detector, threshold, windows,
@@ -262,7 +279,8 @@ def run_survey(input_path, output, detector, segmenter=None, blocks=None, tile_s
             if item["tile"] != stats["tile"]:
                 raise ValueError("Urutan grid tidak cocok dengan hasil ekspor.")
             item.update(stats)
-        summary.update(raster.info, tile_count=len(windows), tile_size=tile_size, overlap=overlap,
+        summary.update(raster.info, tile_count=len(windows), processed_tiles=len(metadata),
+                       restrict_to_blocks=restrict_to_blocks, tile_size=tile_size, overlap=overlap,
                        raw_detections=len(proposed),
                        detector=detector.version, segmenter=segmenter.version if segmenter else None,
                        threshold=threshold, elapsed_seconds=round(perf_counter()-start, 3), grid=metadata)
